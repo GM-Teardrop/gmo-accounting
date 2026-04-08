@@ -70,10 +70,24 @@ export async function fetchGmoGatewayTransactions(
     paramIndex++;
   }
 
-  sql += ` ORDER BY t.created_at DESC`;
+  sql += ` ORDER BY t.paid_at DESC`;
+
+  if (process.env.NODE_ENV === "development") {
+    console.log("[gmo-gateway] query:", { sql: sql.replace(/\s+/g, " ").trim(), params });
+  }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const rows: any[] = await client.$queryRawUnsafe(sql, ...params);
+
+  if (process.env.NODE_ENV === "development") {
+    console.log(`[gmo-gateway] results: ${rows.length} rows`);
+    if (rows.length > 0) {
+      const first = rows[0];
+      const last = rows[rows.length - 1];
+      console.log("[gmo-gateway] first:", { id: first.id, paid_at: first.paid_at, created_at: first.created_at, status: first.status, amount: first.total_amount ?? first.amount });
+      console.log("[gmo-gateway] last:", { id: last.id, paid_at: last.paid_at, created_at: last.created_at, status: last.status, amount: last.total_amount ?? last.amount });
+    }
+  }
 
   return rows.map((tx): UnifiedTransaction => ({
     id: `gmo-${tx.id}`,
@@ -117,8 +131,16 @@ export async function fetchGmoGatewaySummary(dateRange?: DateRange) {
     params.push(dateRange.from, dateRange.to);
   }
 
+  if (process.env.NODE_ENV === "development") {
+    console.log("[gmo-gateway-summary] query:", { params });
+  }
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const rows: any[] = await client.$queryRawUnsafe(sql, ...params);
+
+  if (process.env.NODE_ENV === "development") {
+    console.log(`[gmo-gateway-summary] ${rows.length} rows`);
+  }
 
   let totalVolume = 0;
   const byStatus: Record<string, { count: number; amount: number }> = {};
