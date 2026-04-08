@@ -51,9 +51,13 @@ All under `linked-projects/`. **NEVER edit any file inside the symlink subfolder
 app/
 ├── src/
 │   ├── app/                    # Next.js App Router pages
-│   │   ├── page.tsx            # Dashboard (placeholder)
+│   │   ├── nav.tsx             # Sidebar navigation component
+│   │   ├── page.tsx            # Dashboard (live summary data)
+│   │   ├── transactions/page.tsx # Transaction table with filters/search/pagination
 │   │   ├── setup/page.tsx      # First-time DB setup / import
 │   │   ├── settings/page.tsx   # Connection status, export/import config
+│   │   ├── api/summary/        # Summary data endpoint
+│   │   ├── api/transactions/   # Transaction list endpoint (paginated, filterable)
 │   │   └── api/config/         # Config save/export/import/status endpoints
 │   ├── lib/
 │   │   ├── crypto.ts           # AES-256-GCM + PBKDF2 + machine key
@@ -96,3 +100,4 @@ See `app/package.json`. Key: next, react, @prisma/client, prisma, recharts, zod,
 - 2026-04-08: Created reporting app plan (plans/reporting-app.md).
 - 2026-04-08: Implemented Phases 1-3: Next.js app, Prisma multi-DB, encrypted config system, data layer with unified normalizer.
 - 2026-04-08: Phase 4 review: split unified `date` into `paidDate` (nullable) + `createdAt`; GMO Gateway reference uses `tx.id` as primary for cross-system joining.
+- 2026-04-08: Phase 5 UI: API routes (/api/summary, /api/transactions), sidebar nav, dashboard with live summary, transactions page with table/filters/search/pagination.

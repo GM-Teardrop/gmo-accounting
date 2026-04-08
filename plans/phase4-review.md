@@ -10,4 +10,4 @@ Present all unified transaction column mappings and summary aggregation formulas
 - [x] Collect user feedback: split date into paidDate+createdAt, GMO reference=tx.id
 - [x] Apply adjustments to types and query functions
 - [x] Update plan and PROJECT.md
-- [ ] Git commit
+- [x] Git commit (2008b27)

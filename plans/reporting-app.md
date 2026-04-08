@@ -385,30 +385,26 @@ model Memo {
 - [x] User reviews: split `date` into `paidDate` (nullable) + `createdAt`; GMO reference = `tx.id` (for cross-system joining)
 - [x] Update types and query functions based on feedback
 
-### Phase 5: Memo System
+### Phase 5: UI — Dashboard & Detail Report (moved up, skip memos for now)
+- [x] API routes: /api/summary, /api/transactions
+- [x] Navigation layout (sidebar with nav.tsx)
+- [x] Dashboard page (/) — summary cards, breakdowns by status/source/gateway/method
+- [x] Transactions page (/transactions) — data table, filters, search, pagination
+- [ ] Date range picker
+- [ ] Review data mappings on real data, fix as needed
+
+### Phase 6: Memo System (deferred)
 - [ ] Implement Memo CRUD API routes (app DB)
 - [ ] Build Memo form component (add/edit)
 - [ ] Build Memo list with delete confirmation
 - [ ] Integrate memos into unified transaction stream
 
-### Phase 6: Dashboard (Summary Report)
-- [ ] Total volume cards (today/week/month/custom)
+### Phase 7: Charts & Polish
 - [ ] Status breakdown chart (pie/donut)
 - [ ] Gateway breakdown chart (bar)
 - [ ] Source project breakdown
 - [ ] Trend line chart (daily/weekly/monthly)
-- [ ] Date range picker
-- [ ] Memo adjustments summary
-
-### Phase 7: Detail Report
-- [ ] Unified transaction table component
-- [ ] Filter sidebar (date, project, gateway, status, method)
-- [ ] Search bar (reference, invoice, transaction ID)
-- [ ] Pagination
 - [ ] CSV/Excel export endpoint
-
-### Phase 8: Polish
-- [ ] Navigation & layout
 - [ ] Loading states & error handling
 - [ ] Responsive design
 

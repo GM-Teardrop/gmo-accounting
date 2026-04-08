@@ -1,38 +1,171 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useConfigCheck } from "@/lib/hooks/useConfigCheck";
+import type { SummaryData } from "@/lib/types";
+
+function formatAmount(n: number): string {
+  return n.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
 
 export default function Home() {
   useConfigCheck();
 
+  const [summary, setSummary] = useState<SummaryData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/summary")
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.error) {
+          setError(data.error);
+        } else {
+          setSummary(data);
+        }
+      })
+      .catch((e) => setError(e.message))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const paidCount = summary?.byStatus?.paid?.count ?? 0;
+  const paidAmount = summary?.byStatus?.paid?.amount ?? 0;
+  const pendingCount = summary?.byStatus?.pending?.count ?? 0;
+  const pendingAmount = summary?.byStatus?.pending?.amount ?? 0;
+  const failedCount = summary?.byStatus?.failed?.count ?? 0;
+  const failedAmount = summary?.byStatus?.failed?.amount ?? 0;
+  const canceledCount = summary?.byStatus?.canceled?.count ?? 0;
+  const canceledAmount = summary?.byStatus?.canceled?.amount ?? 0;
+
   return (
-    <div className="min-h-screen bg-gray-900 text-gray-100 p-6">
-      <h1 className="text-2xl font-bold mb-4">GMO Accounting — Dashboard</h1>
-      <p className="text-gray-400">
-        Summary and detail reports will be available after Phase 4 review.
-      </p>
-      <div className="mt-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-gray-800 rounded-lg p-4">
-          <div className="text-sm text-gray-400">Total Volume</div>
-          <div className="text-2xl font-bold mt-1">—</div>
+    <div>
+      <h1 className="text-2xl font-bold mb-6">Dashboard</h1>
+
+      {error && (
+        <div className="bg-red-900/30 border border-red-700 text-red-300 px-4 py-3 rounded-lg mb-6">
+          {error}
         </div>
-        <div className="bg-gray-800 rounded-lg p-4">
-          <div className="text-sm text-gray-400">Transactions</div>
-          <div className="text-2xl font-bold mt-1">—</div>
+      )}
+
+      {/* Summary Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        <Card label="Total Volume" loading={loading}>
+          <span className="text-2xl font-bold">{formatAmount(summary?.totalVolume ?? 0)}</span>
+          <span className="text-xs text-gray-500 ml-1">THB</span>
+        </Card>
+        <Card label="Total Transactions" loading={loading}>
+          <span className="text-2xl font-bold">{(summary?.totalCount ?? 0).toLocaleString()}</span>
+        </Card>
+        <Card label="Paid" loading={loading} accent="emerald">
+          <span className="text-2xl font-bold">{paidCount.toLocaleString()}</span>
+          <span className="text-xs text-gray-500 ml-2">{formatAmount(paidAmount)} THB</span>
+        </Card>
+        <Card label="Pending" loading={loading} accent="yellow">
+          <span className="text-2xl font-bold">{pendingCount.toLocaleString()}</span>
+          <span className="text-xs text-gray-500 ml-2">{formatAmount(pendingAmount)} THB</span>
+        </Card>
+      </div>
+
+      {/* Status Breakdown */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+        <div className="bg-gray-900 border border-gray-800 rounded-lg p-5">
+          <h2 className="text-sm font-semibold text-gray-400 mb-4">By Status</h2>
+          {loading ? <Skeleton /> : (
+            <div className="space-y-3">
+              <StatusRow label="Paid" count={paidCount} amount={paidAmount} color="bg-emerald-500" />
+              <StatusRow label="Pending" count={pendingCount} amount={pendingAmount} color="bg-yellow-500" />
+              <StatusRow label="Failed" count={failedCount} amount={failedAmount} color="bg-red-500" />
+              <StatusRow label="Canceled" count={canceledCount} amount={canceledAmount} color="bg-gray-500" />
+            </div>
+          )}
         </div>
-        <div className="bg-gray-800 rounded-lg p-4">
-          <div className="text-sm text-gray-400">Paid</div>
-          <div className="text-2xl font-bold mt-1">—</div>
-        </div>
-        <div className="bg-gray-800 rounded-lg p-4">
-          <div className="text-sm text-gray-400">Pending</div>
-          <div className="text-2xl font-bold mt-1">—</div>
+
+        <div className="bg-gray-900 border border-gray-800 rounded-lg p-5">
+          <h2 className="text-sm font-semibold text-gray-400 mb-4">By Source</h2>
+          {loading ? <Skeleton /> : (
+            <div className="space-y-3">
+              {Object.entries(summary?.bySource ?? {}).map(([key, val]) => (
+                <StatusRow key={key} label={key} count={val.count} amount={val.amount} color="bg-blue-500" />
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
-      <nav className="mt-8 flex gap-4">
-        <a href="/settings" className="text-blue-400 hover:text-blue-300 text-sm">Settings</a>
-      </nav>
+      {/* Gateway & Payment Method */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-gray-900 border border-gray-800 rounded-lg p-5">
+          <h2 className="text-sm font-semibold text-gray-400 mb-4">By Gateway</h2>
+          {loading ? <Skeleton /> : (
+            <div className="space-y-3">
+              {Object.entries(summary?.byGateway ?? {}).map(([key, val]) => (
+                <StatusRow key={key} label={key} count={val.count} amount={val.amount} color="bg-purple-500" />
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="bg-gray-900 border border-gray-800 rounded-lg p-5">
+          <h2 className="text-sm font-semibold text-gray-400 mb-4">By Payment Method</h2>
+          {loading ? <Skeleton /> : (
+            <div className="space-y-3">
+              {Object.entries(summary?.byPaymentMethod ?? {}).map(([key, val]) => (
+                <StatusRow key={key} label={key} count={val.count} amount={val.amount} color="bg-cyan-500" />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Card({ label, loading, accent, children }: {
+  label: string;
+  loading: boolean;
+  accent?: string;
+  children: React.ReactNode;
+}) {
+  const borderColor = accent === "emerald" ? "border-emerald-800" : accent === "yellow" ? "border-yellow-800" : "border-gray-800";
+  return (
+    <div className={`bg-gray-900 border ${borderColor} rounded-lg p-4`}>
+      <div className="text-sm text-gray-400 mb-1">{label}</div>
+      {loading ? (
+        <div className="h-8 w-32 bg-gray-800 rounded animate-pulse" />
+      ) : (
+        <div className="flex items-baseline">{children}</div>
+      )}
+    </div>
+  );
+}
+
+function StatusRow({ label, count, amount, color }: {
+  label: string;
+  count: number;
+  amount: number;
+  color: string;
+}) {
+  return (
+    <div className="flex items-center justify-between text-sm">
+      <div className="flex items-center gap-2">
+        <div className={`w-2 h-2 rounded-full ${color}`} />
+        <span className="text-gray-300">{label}</span>
+      </div>
+      <div className="flex items-center gap-4">
+        <span className="text-gray-400">{count.toLocaleString()} txn</span>
+        <span className="text-gray-200 font-medium w-32 text-right">{formatAmount(amount)} THB</span>
+      </div>
+    </div>
+  );
+}
+
+function Skeleton() {
+  return (
+    <div className="space-y-3">
+      {[1, 2, 3].map((i) => (
+        <div key={i} className="h-5 bg-gray-800 rounded animate-pulse" />
+      ))}
     </div>
   );
 }

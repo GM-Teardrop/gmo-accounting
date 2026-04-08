@@ -1,0 +1,265 @@
+"use client";
+
+import { useEffect, useState, useCallback } from "react";
+import { useConfigCheck } from "@/lib/hooks/useConfigCheck";
+import { Search, ChevronLeft, ChevronRight } from "lucide-react";
+
+interface Transaction {
+  id: string;
+  source: string;
+  paidDate: string | null;
+  createdAt: string;
+  amount: number;
+  currency: string;
+  status: string;
+  type: string;
+  paymentMethod: string;
+  gateway: string;
+  reference: string;
+  description: string | null;
+  metadata: Record<string, unknown> | null;
+}
+
+interface ApiResponse {
+  data: Transaction[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  error?: string;
+}
+
+const STATUS_COLORS: Record<string, string> = {
+  paid: "bg-emerald-900/50 text-emerald-300",
+  pending: "bg-yellow-900/50 text-yellow-300",
+  failed: "bg-red-900/50 text-red-300",
+  canceled: "bg-gray-700/50 text-gray-400",
+};
+
+const SOURCE_COLORS: Record<string, string> = {
+  "gmo-gateway": "bg-blue-900/50 text-blue-300",
+  "retohub-api": "bg-purple-900/50 text-purple-300",
+  "retohub-vendor": "bg-cyan-900/50 text-cyan-300",
+  memo: "bg-gray-700/50 text-gray-300",
+};
+
+function formatAmount(n: number): string {
+  return n.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function formatDate(dateStr: string | null): string {
+  if (!dateStr) return "—";
+  const d = new Date(dateStr);
+  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+function formatDateTime(dateStr: string | null): string {
+  if (!dateStr) return "—";
+  const d = new Date(dateStr);
+  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
+    + " " + d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+}
+
+export default function TransactionsPage() {
+  useConfigCheck();
+
+  const [data, setData] = useState<Transaction[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Filters
+  const [search, setSearch] = useState("");
+  const [sourceFilter, setSourceFilter] = useState<string[]>([]);
+  const [statusFilter, setStatusFilter] = useState<string[]>([]);
+  const [limit] = useState(50);
+
+  const fetchData = useCallback(() => {
+    setLoading(true);
+    const params = new URLSearchParams();
+    params.set("page", String(page));
+    params.set("limit", String(limit));
+    if (search) params.set("search", search);
+    sourceFilter.forEach((s) => params.append("source", s));
+    statusFilter.forEach((s) => params.append("status", s));
+
+    fetch(`/api/transactions?${params}`)
+      .then((r) => r.json())
+      .then((res: ApiResponse) => {
+        if (res.error) {
+          setError(res.error);
+        } else {
+          setData(res.data);
+          setTotal(res.total);
+          setTotalPages(res.totalPages);
+          setError(null);
+        }
+      })
+      .catch((e) => setError(e.message))
+      .finally(() => setLoading(false));
+  }, [page, limit, search, sourceFilter, statusFilter]);
+
+  useEffect(() => { fetchData(); }, [fetchData]);
+
+  function toggleFilter(arr: string[], val: string, setter: (v: string[]) => void) {
+    setter(arr.includes(val) ? arr.filter((v) => v !== val) : [...arr, val]);
+    setPage(1);
+  }
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-6">
+        <h1 className="text-2xl font-bold">Transactions</h1>
+        <span className="text-sm text-gray-500">{total.toLocaleString()} total</span>
+      </div>
+
+      {error && (
+        <div className="bg-red-900/30 border border-red-700 text-red-300 px-4 py-3 rounded-lg mb-4">
+          {error}
+        </div>
+      )}
+
+      {/* Filters bar */}
+      <div className="flex flex-wrap items-center gap-3 mb-4">
+        {/* Search */}
+        <div className="relative">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
+          <input
+            type="text"
+            placeholder="Search reference, ID..."
+            value={search}
+            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+            className="bg-gray-900 border border-gray-700 rounded-lg pl-9 pr-3 py-1.5 text-sm text-gray-200 placeholder-gray-600 focus:outline-none focus:border-blue-600 w-64"
+          />
+        </div>
+
+        {/* Source filters */}
+        <div className="flex gap-1">
+          {["gmo-gateway", "retohub-api", "retohub-vendor"].map((s) => (
+            <button
+              key={s}
+              onClick={() => toggleFilter(sourceFilter, s, setSourceFilter)}
+              className={`px-2.5 py-1 rounded text-xs transition-colors ${
+                sourceFilter.includes(s)
+                  ? "bg-blue-600 text-white"
+                  : "bg-gray-800 text-gray-400 hover:text-gray-200"
+              }`}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+
+        {/* Status filters */}
+        <div className="flex gap-1">
+          {["paid", "pending", "failed", "canceled"].map((s) => (
+            <button
+              key={s}
+              onClick={() => toggleFilter(statusFilter, s, setStatusFilter)}
+              className={`px-2.5 py-1 rounded text-xs transition-colors ${
+                statusFilter.includes(s)
+                  ? "bg-blue-600 text-white"
+                  : "bg-gray-800 text-gray-400 hover:text-gray-200"
+              }`}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Table */}
+      <div className="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-gray-800 text-gray-400 text-left">
+                <th className="px-4 py-3 font-medium">Source</th>
+                <th className="px-4 py-3 font-medium">Reference</th>
+                <th className="px-4 py-3 font-medium">Paid Date</th>
+                <th className="px-4 py-3 font-medium">Created</th>
+                <th className="px-4 py-3 font-medium text-right">Amount</th>
+                <th className="px-4 py-3 font-medium">Status</th>
+                <th className="px-4 py-3 font-medium">Gateway</th>
+                <th className="px-4 py-3 font-medium">Method</th>
+                <th className="px-4 py-3 font-medium">Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                Array.from({ length: 10 }).map((_, i) => (
+                  <tr key={i} className="border-b border-gray-800/50">
+                    {Array.from({ length: 9 }).map((_, j) => (
+                      <td key={j} className="px-4 py-3">
+                        <div className="h-4 bg-gray-800 rounded animate-pulse" />
+                      </td>
+                    ))}
+                  </tr>
+                ))
+              ) : data.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="px-4 py-8 text-center text-gray-500">
+                    No transactions found
+                  </td>
+                </tr>
+              ) : (
+                data.map((tx) => (
+                  <tr key={tx.id} className="border-b border-gray-800/50 hover:bg-gray-800/30">
+                    <td className="px-4 py-3">
+                      <span className={`px-2 py-0.5 rounded text-xs ${SOURCE_COLORS[tx.source] ?? "bg-gray-700 text-gray-300"}`}>
+                        {tx.source}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 font-mono text-xs text-gray-300 max-w-40 truncate" title={tx.reference}>
+                      {tx.reference}
+                    </td>
+                    <td className="px-4 py-3 text-gray-300">{formatDate(tx.paidDate)}</td>
+                    <td className="px-4 py-3 text-gray-500 text-xs">{formatDateTime(tx.createdAt)}</td>
+                    <td className="px-4 py-3 text-right font-mono text-gray-200">{formatAmount(tx.amount)}</td>
+                    <td className="px-4 py-3">
+                      <span className={`px-2 py-0.5 rounded text-xs ${STATUS_COLORS[tx.status] ?? "bg-gray-700 text-gray-300"}`}>
+                        {tx.status}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-gray-400">{tx.gateway}</td>
+                    <td className="px-4 py-3 text-gray-400">{tx.paymentMethod}</td>
+                    <td className="px-4 py-3 text-gray-500 max-w-48 truncate" title={tx.description ?? ""}>
+                      {tx.description ?? "—"}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Pagination */}
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between px-4 py-3 border-t border-gray-800">
+            <span className="text-xs text-gray-500">
+              Page {page} of {totalPages}
+            </span>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={page <= 1}
+                className="p-1 rounded hover:bg-gray-800 disabled:opacity-30 disabled:cursor-not-allowed"
+              >
+                <ChevronLeft size={18} />
+              </button>
+              <button
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={page >= totalPages}
+                className="p-1 rounded hover:bg-gray-800 disabled:opacity-30 disabled:cursor-not-allowed"
+              >
+                <ChevronRight size={18} />
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
