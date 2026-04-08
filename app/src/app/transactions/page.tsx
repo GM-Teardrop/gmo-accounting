@@ -69,6 +69,7 @@ export default function TransactionsPage() {
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [sourceErrors, setSourceErrors] = useState<{ source: string; error: string }[]>([]);
 
   // Filters
   const [search, setSearch] = useState("");
@@ -95,6 +96,7 @@ export default function TransactionsPage() {
           setTotal(res.total);
           setTotalPages(res.totalPages);
           setError(null);
+          setSourceErrors(res.errors ?? []);
         }
       })
       .catch((e) => setError(e.message))
@@ -118,6 +120,17 @@ export default function TransactionsPage() {
       {error && (
         <div className="bg-red-900/30 border border-red-700 text-red-300 px-4 py-3 rounded-lg mb-4">
           {error}
+        </div>
+      )}
+
+      {sourceErrors.length > 0 && (
+        <div className="bg-yellow-900/20 border border-yellow-700/50 text-yellow-300 px-4 py-3 rounded-lg mb-4 text-sm">
+          <span className="font-medium">Some sources failed:</span>
+          {sourceErrors.map((e) => (
+            <div key={e.source} className="mt-1 text-yellow-400/80">
+              <span className="font-mono">{e.source}</span>: {e.error.slice(0, 120)}
+            </div>
+          ))}
         </div>
       )}
 

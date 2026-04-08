@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
     const search = searchParams.get("search");
     if (search) filter.search = search;
 
-    const transactions = await fetchAllTransactions(filter);
+    const { transactions, errors } = await fetchAllTransactions(filter);
 
     // Pagination
     const page = parseInt(searchParams.get("page") ?? "1", 10);
@@ -43,6 +43,7 @@ export async function GET(request: NextRequest) {
       page,
       limit,
       totalPages: Math.ceil(transactions.length / limit),
+      errors,
     });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "Failed to fetch transactions";

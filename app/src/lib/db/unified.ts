@@ -9,28 +9,47 @@ import type {
   DateRange,
 } from "../types";
 
+export interface FetchResult {
+  transactions: UnifiedTransaction[];
+  errors: { source: string; error: string }[];
+}
+
+async function safeFetch(
+  source: string,
+  fn: () => Promise<UnifiedTransaction[]>
+): Promise<{ data: UnifiedTransaction[]; error?: { source: string; error: string } }> {
+  try {
+    return { data: await fn() };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "Unknown error";
+    console.error(`[${source}] fetch failed:`, msg);
+    return { data: [], error: { source, error: msg } };
+  }
+}
+
 export async function fetchAllTransactions(
   filter?: TransactionFilter
-): Promise<UnifiedTransaction[]> {
+): Promise<FetchResult> {
   const sources = filter?.source;
 
-  const fetchers: Promise<UnifiedTransaction[]>[] = [];
+  const fetchers: Promise<{ data: UnifiedTransaction[]; error?: { source: string; error: string } }>[] = [];
 
   if (!sources || sources.includes("gmo-gateway")) {
-    fetchers.push(fetchGmoGatewayTransactions(filter));
+    fetchers.push(safeFetch("gmo-gateway", () => fetchGmoGatewayTransactions(filter)));
   }
   if (!sources || sources.includes("retohub-api")) {
-    fetchers.push(fetchRetohubApiTransactions(filter));
+    fetchers.push(safeFetch("retohub-api", () => fetchRetohubApiTransactions(filter)));
   }
   if (!sources || sources.includes("retohub-vendor")) {
-    fetchers.push(fetchRetohubVendorTransactions(filter));
+    fetchers.push(safeFetch("retohub-vendor", () => fetchRetohubVendorTransactions(filter)));
   }
   if (!sources || sources.includes("memo")) {
-    fetchers.push(fetchMemoTransactions(filter));
+    fetchers.push(safeFetch("memo", () => fetchMemoTransactions(filter)));
   }
 
   const results = await Promise.all(fetchers);
-  const all = results.flat();
+  const all = results.flatMap((r) => r.data);
+  const errors = results.map((r) => r.error).filter((e): e is { source: string; error: string } => !!e);
 
   // Sort by paidDate descending (primary), fallback to createdAt
   all.sort((a, b) => {
@@ -40,27 +59,59 @@ export async function fetchAllTransactions(
   });
 
   // Apply gateway filter (post-fetch since each source maps differently)
+  let filtered = all;
   if (filter?.gateway?.length) {
-    return all.filter((tx) => filter.gateway!.includes(tx.gateway));
+    filtered = filtered.filter((tx) => filter.gateway!.includes(tx.gateway));
   }
   if (filter?.paymentMethod?.length) {
-    return all.filter((tx) => filter.paymentMethod!.includes(tx.paymentMethod));
+    filtered = filtered.filter((tx) => filter.paymentMethod!.includes(tx.paymentMethod));
   }
 
-  return all;
+  return { transactions: filtered, errors };
+}
+
+type SourceSummary = {
+  totalVolume: number;
+  totalCount: number;
+  byStatus: Record<string, { count: number; amount: number }>;
+  byGateway: Record<string, { count: number; amount: number }>;
+  byPaymentMethod: Record<string, { count: number; amount: number }>;
+};
+
+const emptySummary: SourceSummary = {
+  totalVolume: 0, totalCount: 0, byStatus: {}, byGateway: {}, byPaymentMethod: {},
+};
+
+type MemoSummary = { totalCount: number; netImpact: number };
+const emptyMemo: MemoSummary = { totalCount: 0, netImpact: 0 };
+
+async function safeSummary<T>(source: string, fn: () => Promise<T>, fallback: T): Promise<{ data: T; error?: { source: string; error: string } }> {
+  try {
+    return { data: await fn() };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "Unknown error";
+    console.error(`[${source}] summary failed:`, msg);
+    return { data: fallback, error: { source, error: msg } };
+  }
 }
 
 export async function fetchUnifiedSummary(
   dateRange?: DateRange
-): Promise<SummaryData> {
-  const [gmo, rapi, rvnd, memo] = await Promise.all([
-    fetchGmoGatewaySummary(dateRange),
-    fetchRetohubApiSummary(dateRange),
-    fetchRetohubVendorSummary(dateRange),
-    fetchMemoSummary(dateRange),
+): Promise<SummaryData & { errors: { source: string; error: string }[] }> {
+  const [gmoR, rapiR, rvndR, memoR] = await Promise.all([
+    safeSummary("gmo-gateway", () => fetchGmoGatewaySummary(dateRange), emptySummary),
+    safeSummary("retohub-api", () => fetchRetohubApiSummary(dateRange), emptySummary),
+    safeSummary("retohub-vendor", () => fetchRetohubVendorSummary(dateRange), emptySummary),
+    safeSummary("memo", () => fetchMemoSummary(dateRange), emptyMemo),
   ]);
 
-  const summary: SummaryData = {
+  const gmo = gmoR.data;
+  const rapi = rapiR.data;
+  const rvnd = rvndR.data;
+  const memo = memoR.data;
+  const errors = [gmoR.error, rapiR.error, rvndR.error, memoR.error].filter((e): e is { source: string; error: string } => !!e);
+
+  const summary: SummaryData & { errors: { source: string; error: string }[] } = {
     totalVolume: gmo.totalVolume + rapi.totalVolume + rvnd.totalVolume + memo.netImpact,
     totalCount: gmo.totalCount + rapi.totalCount + rvnd.totalCount + memo.totalCount,
     byStatus: mergeRecords(gmo.byStatus, rapi.byStatus, rvnd.byStatus),
@@ -79,6 +130,7 @@ export async function fetchUnifiedSummary(
       rvnd.byPaymentMethod,
       { manual: { count: memo.totalCount, amount: memo.netImpact } }
     ),
+    errors,
   };
 
   return summary;
