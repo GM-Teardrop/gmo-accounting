@@ -74,7 +74,7 @@ export default function TransactionsPage() {
 
   // Filters
   const [search, setSearch] = useState("");
-  const [sourceFilter, setSourceFilter] = useState<string[]>([]);
+  const [sourceFilter, setSourceFilter] = useState<string[]>(["gmo-gateway"]);
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [limit] = useState(50);
 
