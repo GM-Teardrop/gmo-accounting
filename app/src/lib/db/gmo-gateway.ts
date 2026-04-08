@@ -40,12 +40,15 @@ export async function fetchGmoGatewayTransactions(
 ): Promise<UnifiedTransaction[]> {
   const client = getGmoGatewayClient();
 
-  // Use raw SQL to avoid Prisma type mismatches (DB uses integer IDs, not UUIDs)
   let sql = `
     SELECT t.id, t.payment_type, t.payment_method, t.payment_gateway,
            t.status, t.payment_token, t.reference1, t.reference2, t.reference3,
-           t.paid_at, t.created_at
+           t.paid_at, t.created_at,
+           i.invoice_number, i.amount, i.total_amount,
+           m.name as merchant_name
     FROM "Transactions" t
+    LEFT JOIN "Invoices" i ON i.transactions_id = t.id
+    LEFT JOIN "Merchants" m ON m.id = t.merchant_id
     WHERE 1=1
   `;
   const params: unknown[] = [];
@@ -62,7 +65,7 @@ export async function fetchGmoGatewayTransactions(
     paramIndex++;
   }
   if (filter?.search) {
-    sql += ` AND (t.id::text ILIKE $${paramIndex} OR t.reference1 ILIKE $${paramIndex} OR t.reference2 ILIKE $${paramIndex})`;
+    sql += ` AND (t.id::text ILIKE $${paramIndex} OR t.reference1 ILIKE $${paramIndex} OR t.reference2 ILIKE $${paramIndex} OR i.invoice_number ILIKE $${paramIndex})`;
     params.push(`%${filter.search}%`);
     paramIndex++;
   }
@@ -77,20 +80,22 @@ export async function fetchGmoGatewayTransactions(
     source: "gmo-gateway",
     paidDate: tx.paid_at ?? null,
     createdAt: tx.created_at ?? new Date(),
-    amount: 0, // Invoice join unavailable — actual column name unknown
+    amount: Number(tx.total_amount ?? tx.amount ?? 0),
     currency: "THB",
     status: mapStatus(tx.status),
     type: mapType(tx.payment_type),
     paymentMethod: mapPaymentMethod(tx.payment_method),
     gateway: mapGateway(tx.payment_gateway),
     reference: String(tx.id),
-    description: null,
+    description: tx.merchant_name ?? null,
     metadata: {
       transactionId: tx.id,
+      invoiceNumber: tx.invoice_number,
       paymentToken: tx.payment_token,
       reference1: tx.reference1,
       reference2: tx.reference2,
       reference3: tx.reference3,
+      merchantName: tx.merchant_name,
     },
   }));
 }
@@ -99,8 +104,10 @@ export async function fetchGmoGatewaySummary(dateRange?: DateRange) {
   const client = getGmoGatewayClient();
 
   let sql = `
-    SELECT t.id, t.status, t.payment_method, t.payment_gateway
+    SELECT t.id, t.status, t.payment_method, t.payment_gateway,
+           i.amount, i.total_amount
     FROM "Transactions" t
+    LEFT JOIN "Invoices" i ON i.transactions_id = t.id
     WHERE 1=1
   `;
   const params: unknown[] = [];
@@ -119,7 +126,7 @@ export async function fetchGmoGatewaySummary(dateRange?: DateRange) {
   const byPaymentMethod: Record<string, { count: number; amount: number }> = {};
 
   for (const tx of rows) {
-    const amount = 0; // Invoice join unavailable
+    const amount = Number(tx.total_amount ?? tx.amount ?? 0);
     const status = mapStatus(tx.status);
     const gateway = mapGateway(tx.payment_gateway);
     const method = mapPaymentMethod(tx.payment_method);

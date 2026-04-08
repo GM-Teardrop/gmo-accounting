@@ -111,8 +111,8 @@ export default function Home() {
         </div>
       )}
 
-      {/* Status Breakdown */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+      {/* Breakdowns */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
         <div className="bg-gray-900 border border-gray-800 rounded-lg p-5">
           <h2 className="text-sm font-semibold text-gray-400 mb-4">By Status</h2>
           {loading ? <Skeleton /> : (
@@ -125,20 +125,6 @@ export default function Home() {
           )}
         </div>
 
-        <div className="bg-gray-900 border border-gray-800 rounded-lg p-5">
-          <h2 className="text-sm font-semibold text-gray-400 mb-4">By Source</h2>
-          {loading ? <Skeleton /> : (
-            <div className="space-y-3">
-              {Object.entries(summary?.bySource ?? {}).map(([key, val]) => (
-                <StatusRow key={key} label={key} count={val.count} amount={val.amount} color="bg-blue-500" />
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Gateway & Payment Method */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-gray-900 border border-gray-800 rounded-lg p-5">
           <h2 className="text-sm font-semibold text-gray-400 mb-4">By Gateway</h2>
           {loading ? <Skeleton /> : (

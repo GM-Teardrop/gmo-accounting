@@ -1,7 +1,7 @@
 import { fetchGmoGatewayTransactions, fetchGmoGatewaySummary } from "./gmo-gateway";
-import { fetchRetohubApiTransactions, fetchRetohubApiSummary } from "./retohub-api";
-import { fetchRetohubVendorTransactions, fetchRetohubVendorSummary } from "./retohub-vendor";
-import { fetchMemoTransactions, fetchMemoSummary } from "./app";
+import { fetchRetohubApiTransactions } from "./retohub-api";
+import { fetchRetohubVendorTransactions } from "./retohub-vendor";
+import { fetchMemoTransactions } from "./app";
 import type {
   UnifiedTransaction,
   TransactionFilter,
@@ -82,9 +82,6 @@ const emptySummary: SourceSummary = {
   totalVolume: 0, totalCount: 0, byStatus: {}, byGateway: {}, byPaymentMethod: {},
 };
 
-type MemoSummary = { totalCount: number; netImpact: number };
-const emptyMemo: MemoSummary = { totalCount: 0, netImpact: 0 };
-
 async function safeSummary<T>(source: string, fn: () => Promise<T>, fallback: T): Promise<{ data: T; error?: { source: string; error: string } }> {
   try {
     return { data: await fn() };
@@ -98,78 +95,58 @@ async function safeSummary<T>(source: string, fn: () => Promise<T>, fallback: T)
 export async function fetchUnifiedSummary(
   dateRange?: DateRange
 ): Promise<SummaryData & { errors: { source: string; error: string }[] }> {
-  // Fetch all transactions to compute breakdowns with status filtering
-  const filter: TransactionFilter = {};
-  if (dateRange) filter.dateRange = dateRange;
-  const { transactions: allTx, errors: txErrors } = await fetchAllTransactions(filter);
-
-  // Also fetch memo summary for netImpact calc
-  const memoR = await safeSummary("memo", () => fetchMemoSummary(dateRange), emptyMemo);
-  const memo = memoR.data;
-  // Deduplicate errors by source (memo can fail in both tx fetch and summary fetch)
-  const errorMap = new Map<string, { source: string; error: string }>();
-  for (const e of txErrors) errorMap.set(e.source, e);
-  if (memoR.error) errorMap.set(memoR.error.source, memoR.error);
-  const errors = [...errorMap.values()];
+  // Summary uses gmo-gateway ONLY as primary source of received amounts
+  // Other projects (retohub-api, retohub-vendor) just make requests to this gateway
+  const gmoR = await safeSummary("gmo-gateway", () => fetchGmoGatewaySummary(dateRange), emptySummary);
+  const gmo = gmoR.data;
+  const errors: { source: string; error: string }[] = [];
+  if (gmoR.error) errors.push(gmoR.error);
 
   const ACTIVE_STATUSES = new Set(["paid", "pending"]);
 
-  // All statuses for the byStatus breakdown (informational)
-  const byStatus: Record<string, { count: number; amount: number }> = {};
-  // Active-only breakdowns for everything else
-  const byGateway: Record<string, { count: number; amount: number }> = {};
-  const bySource: Record<string, { count: number; amount: number }> = {};
-  const byPaymentMethod: Record<string, { count: number; amount: number }> = {};
+  const byStatus = gmo.byStatus;
 
+  // Active-only breakdowns
+  const byGateway: Record<string, { count: number; amount: number }> = {};
+  const byPaymentMethod: Record<string, { count: number; amount: number }> = {};
   let totalVolume = 0;
   let totalCount = 0;
 
-  for (const tx of allTx) {
-    if (tx.source === "memo") continue; // memos handled separately
+  for (const [status, data] of Object.entries(gmo.byStatus)) {
+    if (!ACTIVE_STATUSES.has(status)) continue;
+    totalVolume += data.amount;
+    totalCount += data.count;
+  }
 
-    const s = tx.status;
-    const amt = tx.amount;
+  // byGateway and byPaymentMethod need per-transaction filtering, use gmo summary directly
+  // (gmo summary includes all statuses — we need to recompute from transactions for active only)
+  const filter: TransactionFilter = { source: ["gmo-gateway"] };
+  if (dateRange) filter.dateRange = dateRange;
+  const { transactions: gmoTx, errors: txErrors } = await fetchAllTransactions(filter);
+  for (const e of txErrors) errors.push(e);
 
-    // byStatus — all statuses
-    if (!byStatus[s]) byStatus[s] = { count: 0, amount: 0 };
-    byStatus[s].count++;
-    byStatus[s].amount += amt;
-
-    // Everything else — active only
-    if (!ACTIVE_STATUSES.has(s)) continue;
-
-    totalVolume += amt;
-    totalCount++;
+  for (const tx of gmoTx) {
+    if (!ACTIVE_STATUSES.has(tx.status)) continue;
 
     const gw = tx.gateway;
     if (!byGateway[gw]) byGateway[gw] = { count: 0, amount: 0 };
     byGateway[gw].count++;
-    byGateway[gw].amount += amt;
-
-    const src = tx.source;
-    if (!bySource[src]) bySource[src] = { count: 0, amount: 0 };
-    bySource[src].count++;
-    bySource[src].amount += amt;
+    byGateway[gw].amount += tx.amount;
 
     const pm = tx.paymentMethod;
     if (!byPaymentMethod[pm]) byPaymentMethod[pm] = { count: 0, amount: 0 };
     byPaymentMethod[pm].count++;
-    byPaymentMethod[pm].amount += amt;
-  }
-
-  // Add memo to totals
-  if (memo.totalCount > 0) {
-    byGateway.manual = { count: memo.totalCount, amount: memo.netImpact };
-    bySource.memo = { count: memo.totalCount, amount: memo.netImpact };
-    byPaymentMethod.manual = { count: memo.totalCount, amount: memo.netImpact };
+    byPaymentMethod[pm].amount += tx.amount;
   }
 
   const summary: SummaryData & { errors: { source: string; error: string }[] } = {
-    totalVolume: totalVolume + memo.netImpact,
-    totalCount: totalCount + memo.totalCount,
+    totalVolume,
+    totalCount,
     byStatus,
     byGateway,
-    bySource,
+    bySource: {
+      "gmo-gateway": { count: totalCount, amount: totalVolume },
+    },
     byPaymentMethod,
     errors,
   };
@@ -177,22 +154,3 @@ export async function fetchUnifiedSummary(
   return summary;
 }
 
-function activeOnly(byStatus: Record<string, { count: number; amount: number }>): { count: number; amount: number } {
-  const paid = byStatus.paid ?? { count: 0, amount: 0 };
-  const pending = byStatus.pending ?? { count: 0, amount: 0 };
-  return { count: paid.count + pending.count, amount: paid.amount + pending.amount };
-}
-
-function mergeRecords(
-  ...records: Record<string, { count: number; amount: number }>[]
-): Record<string, { count: number; amount: number }> {
-  const result: Record<string, { count: number; amount: number }> = {};
-  for (const record of records) {
-    for (const [key, value] of Object.entries(record)) {
-      if (!result[key]) result[key] = { count: 0, amount: 0 };
-      result[key].count += value.count;
-      result[key].amount += value.amount;
-    }
-  }
-  return result;
-}

@@ -391,6 +391,8 @@ model Memo {
 - [x] Dashboard page (/) — summary cards, breakdowns by status/source/gateway/method
 - [x] Transactions page (/transactions) — data table, filters, search, pagination
 - [x] Date range picker with 3 time modes (UTC, Local UTC+7, Bank 23:00-22:59)
+- [x] Fix Invoice join: actual column is `transactions_id` (plural), restore amounts
+- [x] Summary uses gmo-gateway only as primary source of received amounts
 - [ ] Review data mappings on real data, fix as needed
 
 ### Phase 6: Memo System (deferred)
