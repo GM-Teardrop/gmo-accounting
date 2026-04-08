@@ -77,7 +77,7 @@ export default function Home() {
 
       {/* Summary Cards — totals exclude failed/canceled */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
-        <Card label="Total Volume (paid + pending)" loading={loading}>
+        <Card label="Total Volume (paid)" loading={loading}>
           <span className="text-2xl font-bold">{formatAmount(summary?.totalVolume ?? 0)}</span>
           <span className="text-xs text-gray-500 ml-1">THB</span>
         </Card>

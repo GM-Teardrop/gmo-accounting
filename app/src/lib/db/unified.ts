@@ -102,7 +102,7 @@ export async function fetchUnifiedSummary(
   const errors: { source: string; error: string }[] = [];
   if (gmoR.error) errors.push(gmoR.error);
 
-  const ACTIVE_STATUSES = new Set(["paid", "pending"]);
+  const ACTIVE_STATUSES = new Set(["paid"]);
 
   const byStatus = gmo.byStatus;
 
