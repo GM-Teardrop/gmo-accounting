@@ -24,6 +24,12 @@ gmo-accounting/
   - All symlink folders (`gmo-payment-gateway`, `retohub-api`, `retohub-vendor`) are excluded
   - All environment files (`.env`, `.env.*`) are excluded
 
+## Subproject Analysis Files
+
+- `gmo-payment-gateway.md` — Payment gateway analysis (NestJS/TypeScript, 2C2P + SCB + Peak Account)
+- `retohub-api.md` — Main API payment analysis (Django/Python, buyer checkout, multi-seller transactions)
+- `retohub-vendor.md` — Vendor portal payment analysis (FastAPI + Next.js, partner purchases, credit/QR)
+
 ## Tech Stack
 
 _(To be updated as the project develops)_
