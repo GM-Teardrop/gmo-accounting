@@ -390,7 +390,7 @@ model Memo {
 - [x] Navigation layout (sidebar with nav.tsx)
 - [x] Dashboard page (/) — summary cards, breakdowns by status/source/gateway/method
 - [x] Transactions page (/transactions) — data table, filters, search, pagination
-- [ ] Date range picker
+- [x] Date range picker with 3 time modes (UTC, Local UTC+7, Bank 23:00-22:59)
 - [ ] Review data mappings on real data, fix as needed
 
 ### Phase 6: Memo System (deferred)

@@ -1,0 +1,73 @@
+export type TimeMode = "utc" | "local" | "localbank";
+
+const LOCAL_OFFSET_HOURS = 7; // UTC+7
+
+/**
+ * Get current month range (1st to last day) in the user's selected time mode.
+ * Returns { from: "YYYY-MM-DD", to: "YYYY-MM-DD" } as date strings for the input fields.
+ */
+export function getCurrentMonthRange(): { from: string; to: string } {
+  // Use UTC+7 for default display dates
+  const now = new Date(Date.now() + LOCAL_OFFSET_HOURS * 3600_000);
+  const y = now.getUTCFullYear();
+  const m = now.getUTCMonth();
+  const firstDay = new Date(Date.UTC(y, m, 1));
+  const lastDay = new Date(Date.UTC(y, m + 1, 0)); // last day of month
+
+  return {
+    from: firstDay.toISOString().slice(0, 10),
+    to: lastDay.toISOString().slice(0, 10),
+  };
+}
+
+/**
+ * Convert a date range + time mode to UTC ISO strings for the API.
+ *
+ * - utc:       from 00:00 UTC to 23:59:59 UTC
+ * - local:     from 00:00 UTC+7 to 23:59:59 UTC+7
+ * - localbank: from 23:00 UTC+7 (previous day) to 22:59:59 UTC+7
+ */
+export function toUtcRange(
+  fromDate: string,
+  toDate: string,
+  mode: TimeMode
+): { from: string; to: string } {
+  switch (mode) {
+    case "utc": {
+      return {
+        from: `${fromDate}T00:00:00.000Z`,
+        to: `${toDate}T23:59:59.999Z`,
+      };
+    }
+    case "local": {
+      // 00:00 UTC+7 = 17:00 UTC previous day
+      const fromUtc = shiftHours(fromDate, "00:00", -LOCAL_OFFSET_HOURS);
+      // 23:59:59 UTC+7 = 16:59:59 UTC same day
+      const toUtc = shiftHours(toDate, "23:59:59.999", -LOCAL_OFFSET_HOURS);
+      return { from: fromUtc, to: toUtc };
+    }
+    case "localbank": {
+      // Banking day starts at 23:00 UTC+7 of the previous calendar day
+      // So "from" date at 23:00 UTC+7 minus 1 day = (from-1) 23:00 UTC+7 = (from-1) 16:00 UTC
+      const fromDateObj = new Date(`${fromDate}T00:00:00Z`);
+      fromDateObj.setUTCDate(fromDateObj.getUTCDate() - 1);
+      const prevDay = fromDateObj.toISOString().slice(0, 10);
+      const fromUtc = shiftHours(prevDay, "23:00:00.000", -LOCAL_OFFSET_HOURS);
+      // Banking day ends at 22:59:59 UTC+7
+      const toUtc = shiftHours(toDate, "22:59:59.999", -LOCAL_OFFSET_HOURS);
+      return { from: fromUtc, to: toUtc };
+    }
+  }
+}
+
+function shiftHours(dateStr: string, timeStr: string, offsetHours: number): string {
+  const d = new Date(`${dateStr}T${timeStr}Z`);
+  d.setUTCHours(d.getUTCHours() + offsetHours);
+  return d.toISOString();
+}
+
+export const TIME_MODE_LABELS: Record<TimeMode, string> = {
+  utc: "UTC",
+  local: "Local (UTC+7)",
+  localbank: "Bank (23:00-22:59)",
+};

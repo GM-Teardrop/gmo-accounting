@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useConfigCheck } from "@/lib/hooks/useConfigCheck";
 import { Search, ChevronLeft, ChevronRight } from "lucide-react";
+import { DateRangePicker, getDefaultUtcRange } from "../date-range-picker";
 
 interface Transaction {
   id: string;
@@ -77,11 +78,24 @@ export default function TransactionsPage() {
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [limit] = useState(50);
 
+  // Date range (UTC ISO strings)
+  const defaultRange = useRef(getDefaultUtcRange());
+  const [dateFrom, setDateFrom] = useState(defaultRange.current.from);
+  const [dateTo, setDateTo] = useState(defaultRange.current.to);
+
+  function handleRangeChange(from: string, to: string) {
+    setDateFrom(from);
+    setDateTo(to);
+    setPage(1);
+  }
+
   const fetchData = useCallback(() => {
     setLoading(true);
     const params = new URLSearchParams();
     params.set("page", String(page));
     params.set("limit", String(limit));
+    params.set("from", dateFrom);
+    params.set("to", dateTo);
     if (search) params.set("search", search);
     sourceFilter.forEach((s) => params.append("source", s));
     statusFilter.forEach((s) => params.append("status", s));
@@ -101,7 +115,7 @@ export default function TransactionsPage() {
       })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
-  }, [page, limit, search, sourceFilter, statusFilter]);
+  }, [page, limit, search, sourceFilter, statusFilter, dateFrom, dateTo]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
@@ -112,9 +126,12 @@ export default function TransactionsPage() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">Transactions</h1>
-        <span className="text-sm text-gray-500">{total.toLocaleString()} total</span>
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+        <div className="flex items-center gap-4">
+          <h1 className="text-2xl font-bold">Transactions</h1>
+          <span className="text-sm text-gray-500">{total.toLocaleString()} total</span>
+        </div>
+        <DateRangePicker onRangeChange={handleRangeChange} />
       </div>
 
       {error && (

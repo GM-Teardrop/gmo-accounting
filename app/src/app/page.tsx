@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useConfigCheck } from "@/lib/hooks/useConfigCheck";
+import { DateRangePicker, getDefaultUtcRange } from "./date-range-picker";
 import type { SummaryData } from "@/lib/types";
 
 function formatAmount(n: number): string {
@@ -16,20 +17,29 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
   const [sourceErrors, setSourceErrors] = useState<{ source: string; error: string }[]>([]);
 
-  useEffect(() => {
-    fetch("/api/summary")
+  const fetchSummary = useCallback((from: string, to: string) => {
+    setLoading(true);
+    const params = new URLSearchParams({ from, to });
+    fetch(`/api/summary?${params}`)
       .then((r) => r.json())
       .then((data) => {
         if (data.error) {
           setError(data.error);
         } else {
           setSummary(data);
-          if (data.errors?.length) setSourceErrors(data.errors);
+          setError(null);
+          setSourceErrors(data.errors?.length ? data.errors : []);
         }
       })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   }, []);
+
+  // Load with default range (current month, local time)
+  useEffect(() => {
+    const { from, to } = getDefaultUtcRange();
+    fetchSummary(from, to);
+  }, [fetchSummary]);
 
   const paidCount = summary?.byStatus?.paid?.count ?? 0;
   const paidAmount = summary?.byStatus?.paid?.amount ?? 0;
@@ -42,7 +52,10 @@ export default function Home() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold mb-6">Dashboard</h1>
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+        <h1 className="text-2xl font-bold">Dashboard</h1>
+        <DateRangePicker onRangeChange={fetchSummary} />
+      </div>
 
       {error && (
         <div className="bg-red-900/30 border border-red-700 text-red-300 px-4 py-3 rounded-lg mb-6">
