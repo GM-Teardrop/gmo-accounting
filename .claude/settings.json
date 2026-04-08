@@ -1,0 +1,27 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo '{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"REMINDER: 1) Read CLAUDE.md first. 2) Create/update a plan file in plans/ before implementing. 3) After each successful step, update the plan and CLAUDE.md. 4) Git commit on dev branch after each completed implementation.\"}}'",
+            "statusMessage": "Loading workflow rules..."
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo '{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"REMINDER: You just made a code change. Update the plan file in plans/ to mark this step done. If this was the final step, update CLAUDE.md with any project changes and then git commit all changes on dev branch.\"}}'",
+            "statusMessage": "Checking workflow..."
+          }
+        ]
+      }
+    ]
+  }
+}
