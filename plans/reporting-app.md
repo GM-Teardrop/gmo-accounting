@@ -379,13 +379,19 @@ model Memo {
 - [ ] Create unified transaction normalizer (map each source → UnifiedTransaction)
 - [ ] Build aggregation functions for summary data
 
-### Phase 4: Memo System
+### Phase 4: Review & Adjust Report Columns/Formulas ← STOP HERE FOR USER REVIEW
+- [ ] Present unified transaction columns and mapping from each source DB
+- [ ] Present summary aggregation formulas (totals, breakdowns, calculations)
+- [ ] User reviews, adjusts column names, adds/removes fields, tweaks formulas
+- [ ] Update types and query functions based on feedback
+
+### Phase 5: Memo System
 - [ ] Implement Memo CRUD API routes (app DB)
 - [ ] Build Memo form component (add/edit)
 - [ ] Build Memo list with delete confirmation
 - [ ] Integrate memos into unified transaction stream
 
-### Phase 5: Dashboard (Summary Report)
+### Phase 6: Dashboard (Summary Report)
 - [ ] Total volume cards (today/week/month/custom)
 - [ ] Status breakdown chart (pie/donut)
 - [ ] Gateway breakdown chart (bar)
@@ -394,14 +400,14 @@ model Memo {
 - [ ] Date range picker
 - [ ] Memo adjustments summary
 
-### Phase 6: Detail Report
+### Phase 7: Detail Report
 - [ ] Unified transaction table component
 - [ ] Filter sidebar (date, project, gateway, status, method)
 - [ ] Search bar (reference, invoice, transaction ID)
 - [ ] Pagination
 - [ ] CSV/Excel export endpoint
 
-### Phase 7: Polish
+### Phase 8: Polish
 - [ ] Navigation & layout
 - [ ] Loading states & error handling
 - [ ] Responsive design
