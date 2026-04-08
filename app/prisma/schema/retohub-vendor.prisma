@@ -1,0 +1,74 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../../node_modules/.prisma/client/retohub-vendor"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("RETOHUB_VENDOR_DATABASE_URL")
+}
+
+model PartnerTransaction {
+  id               Int       @id @default(autoincrement())
+  partnerId        Int?      @map("partner_id")
+  productId        Int?      @map("product_id")
+  partnerTxId      String?   @unique @map("partner_tx_id")
+  batchPartnerTxId String?   @map("batch_partner_tx_id")
+  amount           Decimal?  @db.Decimal(10, 2)
+  status           String?   // PENDING, PROCESSING, COMPLETED, FAILED, AWAITING_PAYMENT
+  paymentMethod    String?   @map("payment_method")  // credit, qrcode, creditcard
+  userId           String?   @map("user_id")
+  email            String?
+  payload          Json?
+  serverCallback   Json?     @map("server_callback")
+  refundInfo       Json?     @map("refund_info")
+  failReason       Json?     @map("fail_reason")
+  skipCallback     Boolean?  @default(false) @map("skip_callback")
+  createdAt        DateTime? @default(now()) @map("created_at")
+  updatedAt        DateTime? @map("updated_at")
+
+  vendorTransactions VendorTransaction[]
+  payments           VendorPayment[]
+
+  @@map("partner_transactions")
+}
+
+model VendorTransaction {
+  id                   Int       @id @default(autoincrement())
+  vendor               String?   // WEPAY, CATSNSOUP, KABASAKAL, etc.
+  vendorRefId          String?   @unique @map("vendor_ref_id")
+  partnerTransactionId Int?      @map("partner_transaction_id")
+  status               String?   // PENDING, PROCESSING, SUCCESS, FAILED, COMPLETED
+  requestPayload       Json?     @map("request_payload")
+  responsePayload      Json?     @map("response_payload")
+  serverCallback       Json?     @map("server_callback")
+  attemptNumber        Int?      @default(0) @map("attempt_number")
+  createdAt            DateTime? @default(now()) @map("created_at")
+  updatedAt            DateTime? @map("updated_at")
+
+  partnerTransaction PartnerTransaction? @relation(fields: [partnerTransactionId], references: [id])
+
+  @@map("vendor_transactions")
+}
+
+model VendorPayment {
+  id                   Int       @id @default(autoincrement())
+  partnerTransactionId Int?      @map("partner_transaction_id")
+  paymentMethod        String?   @map("payment_method")     // credit, qrcode, creditcard
+  paymentStatus        String?   @map("payment_status")     // PROCESSING, PENDING, SUCCESS, FAILED
+  paymentTransactionId String?   @unique @map("payment_transaction_id")
+  paymentReference1    String?   @map("payment_reference1")
+  paymentReference2    String?   @map("payment_reference2")
+  paymentAmount        Decimal?  @map("payment_amount") @db.Decimal(10, 2)
+  paymentCurrency      String?   @map("payment_currency")
+  paymentExpiredAt     DateTime? @map("payment_expired_at")
+  paymentCallbackUrl   String?   @map("payment_callback_url")
+  paymentCallbackData  Json?     @map("payment_callback_data")
+  paymentQrcodeUrl     String?   @map("payment_qrcode_url")
+  paymentCreatedAt     DateTime? @map("payment_created_at")
+  paymentUpdatedAt     DateTime? @map("payment_updated_at")
+
+  partnerTransaction PartnerTransaction? @relation(fields: [partnerTransactionId], references: [id])
+
+  @@map("payments")
+}

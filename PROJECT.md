@@ -32,18 +32,59 @@ gmo-accounting/
 
 ## Tech Stack
 
-_(To be updated as the project develops)_
+- **Framework:** Next.js 16.2.2 (App Router) + React 19 + TypeScript
+- **ORM:** Prisma 6.x (multi-datasource — 4 PostgreSQL connections)
+- **Styling:** Tailwind CSS 4
+- **Charts:** Recharts 3 (planned for Phase 6)
+- **Encryption:** Node.js built-in `crypto` (AES-256-GCM, PBKDF2)
+
+## App Structure (`app/`)
+
+```
+app/
+├── src/
+│   ├── app/                    # Next.js App Router pages
+│   │   ├── page.tsx            # Dashboard (placeholder)
+│   │   ├── setup/page.tsx      # First-time DB setup / import
+│   │   ├── settings/page.tsx   # Connection status, export/import config
+│   │   └── api/config/         # Config save/export/import/status endpoints
+│   ├── lib/
+│   │   ├── crypto.ts           # AES-256-GCM + PBKDF2 + machine key
+│   │   ├── config.ts           # Read/write credentials.enc + .config files
+│   │   ├── types.ts            # UnifiedTransaction, SummaryData, filters
+│   │   ├── hooks/              # useConfigCheck
+│   │   └── db/
+│   │       ├── clients.ts      # Prisma multi-client manager
+│   │       ├── gmo-gateway.ts  # GMO Gateway queries + normalizer
+│   │       ├── retohub-api.ts  # Retohub API queries + normalizer
+│   │       ├── retohub-vendor.ts # Retohub Vendor queries + normalizer
+│   │       ├── app.ts          # Memo queries + normalizer
+│   │       └── unified.ts      # Aggregates all sources
+│   └── proxy.ts                # Next 16 proxy (replaces middleware)
+├── prisma/schema/
+│   ├── app.prisma              # App DB (memos) — migrations here only
+│   ├── gmo-gateway.prisma      # GMO Gateway DB (readonly)
+│   ├── retohub-api.prisma      # Retohub API DB (readonly)
+│   └── retohub-vendor.prisma   # Retohub Vendor DB (readonly)
+├── scripts/setup.ts            # CLI credential setup
+└── config/credentials.enc      # Encrypted local config (git-ignored)
+```
 
 ## Conventions
 
-_(To be updated as conventions are established)_
+- All DB credentials encrypted at rest (machine-key for local, password for portable)
+- External DBs always readonly — no migrations run against them
+- Next 16: uses `proxy.ts` instead of deprecated `middleware.ts`
 
 ## Dependencies
 
-_(To be updated as dependencies are added)_
+See `app/package.json`. Key: next, react, @prisma/client, prisma, recharts, zod, date-fns, lucide-react, prompts, tsx.
 
 ## Changelog
 
 - 2026-04-08: Initial project setup with CLAUDE.md, hooks, and workflow rules.
 - 2026-04-08: Added .gitignore — exclude symlink folders and .env.* files.
 - 2026-04-08: Split CLAUDE.md into CLAUDE.md (behavior) and PROJECT.md (project details).
+- 2026-04-08: Added subproject analysis files (gmo-payment-gateway.md, retohub-api.md, retohub-vendor.md).
+- 2026-04-08: Created reporting app plan (plans/reporting-app.md).
+- 2026-04-08: Implemented Phases 1-3: Next.js app, Prisma multi-DB, encrypted config system, data layer with unified normalizer.

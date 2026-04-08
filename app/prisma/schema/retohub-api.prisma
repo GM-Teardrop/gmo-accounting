@@ -1,0 +1,84 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../../node_modules/.prisma/client/retohub-api"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("RETOHUB_API_DATABASE_URL")
+}
+
+model Payment {
+  id                  Int       @id @default(autoincrement())
+  userId              Int?      @map("user_id")
+  paymentDisplayId    String?   @map("payment_display_id")
+  paymentType         String?   @map("payment_type")     // qrCode, scbBank, kBank, mastercardVisa
+  status              String?                              // pending, paid, canceled
+  baseAmount          Decimal?  @map("base_amount") @db.Decimal(12, 2)
+  paymentFee          Decimal?  @map("payment_fee") @db.Decimal(12, 2)
+  discountType        String?   @map("discount_type")
+  baseAmountDiscount  Decimal?  @map("base_amount_discount") @db.Decimal(12, 2)
+  paymentFeeDiscount  Decimal?  @map("payment_fee_discount") @db.Decimal(12, 2)
+  paidDate            DateTime? @map("paid_date")
+  note                String?
+  createdAt           DateTime? @default(now()) @map("created_at")
+  updatedAt           DateTime? @map("updated_at")
+
+  transactions Transaction[]
+  qrCode       PaymentQRCode?
+
+  @@map("account_v2_payment")
+}
+
+model PaymentQRCode {
+  id              Int       @id @default(autoincrement())
+  paymentId       Int       @unique @map("payment_id")
+  qrCodeImageUrl  String?   @map("qr_code_image_url")
+  paymentResponse Json?     @map("payment_response")
+  transactionId   String?   @map("transaction_id")        // UUID from GMO Gateway
+  referenceNo     String?   @map("reference_no")
+  referenceNo2    String?   @map("reference_no_2")
+  referenceNo3    String?   @map("reference_no_3")
+  qrCodeUpdatedAt DateTime? @map("qr_code_updated_at")
+
+  payment Payment @relation(fields: [paymentId], references: [id])
+
+  @@map("account_v2_paymentqrcode")
+}
+
+model Transaction {
+  id                   Int       @id @default(autoincrement())
+  paymentId            Int?      @map("payment_id")
+  userStoreId          Int?      @map("user_store_id")
+  officialStoreId      Int?      @map("official_store_id")
+  transactionDisplayId String?   @map("transaction_display_id")
+  status               String?   // toPay, rate, delivery, complete, refund, pending, cancel
+  baseAmount           Decimal?  @map("base_amount") @db.Decimal(12, 2)
+  createdAt            DateTime? @default(now()) @map("created_at")
+  updatedAt            DateTime? @map("updated_at")
+
+  payment          Payment?          @relation(fields: [paymentId], references: [id])
+  transactionItems TransactionItem[]
+
+  @@map("account_v2_transaction")
+}
+
+model TransactionItem {
+  id                       Int       @id @default(autoincrement())
+  transactionId            Int?      @map("transaction_id")
+  itemId                   Int?      @map("item_id")
+  dynamicItemId            Int?      @map("dynamic_item_id")
+  transactionItemDisplayId String?   @map("transaction_item_display_id")
+  type                     String?   // express, middleman, official, kabasakal, wepay, dbsync, uid, rav
+  baseAmount               Decimal?  @map("base_amount") @db.Decimal(12, 2)
+  retoFee                  Decimal?  @map("reto_fee") @db.Decimal(12, 2)
+  quantity                 Int?      @default(1)
+  status                   String?   // waiting, delivery, sent, received, cancelByBuyer, cancelBySeller
+  meta                     Json?
+  createdAt                DateTime? @default(now()) @map("created_at")
+  updatedAt                DateTime? @map("updated_at")
+
+  transaction Transaction? @relation(fields: [transactionId], references: [id])
+
+  @@map("account_v2_transactionitem")
+}

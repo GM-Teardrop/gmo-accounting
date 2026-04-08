@@ -1,0 +1,162 @@
+import { getRetohubApiClient } from "./clients";
+import type { UnifiedTransaction, TransactionFilter, DateRange } from "../types";
+
+function mapStatus(status: string | null): UnifiedTransaction["status"] {
+  switch (status?.toLowerCase()) {
+    case "paid": return "paid";
+    case "pending": return "pending";
+    case "canceled":
+    case "canceledbyuser": return "canceled";
+    default: return "pending";
+  }
+}
+
+function mapPaymentMethod(paymentType: string | null): UnifiedTransaction["paymentMethod"] {
+  switch (paymentType?.toLowerCase()) {
+    case "qrcode":
+    case "qr_code": return "qr_code";
+    case "scbbank":
+    case "kbank": return "bank_transfer";
+    case "mastercardvisa": return "credit_card";
+    default: return "qr_code";
+  }
+}
+
+function mapItemTypeToGateway(itemType: string | null): UnifiedTransaction["gateway"] {
+  switch (itemType?.toLowerCase()) {
+    case "wepay": return "wepay";
+    case "kabasakal": return "kabasakal";
+    case "uid": return "uid";
+    case "rav": return "rav";
+    default: return "scb"; // default QR payments go through SCB
+  }
+}
+
+export async function fetchRetohubApiTransactions(
+  filter?: TransactionFilter
+): Promise<UnifiedTransaction[]> {
+  const client = getRetohubApiClient();
+
+  const where: Record<string, unknown> = {};
+  if (filter?.dateRange) {
+    where.createdAt = { gte: filter.dateRange.from, lte: filter.dateRange.to };
+  }
+  if (filter?.status?.length) {
+    where.status = { in: filter.status.map((s) => s.toLowerCase()) };
+  }
+  if (filter?.search) {
+    where.OR = [
+      { paymentDisplayId: { contains: filter.search, mode: "insensitive" } },
+      { transactions: { some: { transactionDisplayId: { contains: filter.search, mode: "insensitive" } } } },
+    ];
+  }
+
+  const payments = await client.payment.findMany({
+    where,
+    include: {
+      transactions: {
+        include: { transactionItems: true },
+      },
+      qrCode: true,
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return payments.map((payment: any): UnifiedTransaction => {
+    const totalBase = payment.baseAmount?.toNumber() ?? 0;
+    const fee = payment.paymentFee?.toNumber() ?? 0;
+    const discount = (payment.baseAmountDiscount?.toNumber() ?? 0) +
+      (payment.paymentFeeDiscount?.toNumber() ?? 0);
+    const totalAmount = totalBase + fee - discount;
+
+    // Determine primary item type from transactions
+    const itemTypes = payment.transactions
+      .flatMap((t: any) => t.transactionItems.map((i: any) => i.type))
+      .filter(Boolean);
+    const primaryItemType = itemTypes[0] ?? null;
+
+    return {
+      id: `rapi-${payment.id}`,
+      source: "retohub-api",
+      date: payment.paidDate ?? payment.createdAt ?? new Date(),
+      amount: totalAmount,
+      currency: "THB",
+      status: mapStatus(payment.status),
+      type: "payment",
+      paymentMethod: mapPaymentMethod(payment.paymentType),
+      gateway: mapItemTypeToGateway(primaryItemType),
+      reference: payment.paymentDisplayId ?? String(payment.id),
+      description: payment.note ?? null,
+      metadata: {
+        paymentId: payment.id,
+        paymentDisplayId: payment.paymentDisplayId,
+        paymentType: payment.paymentType,
+        baseAmount: totalBase,
+        paymentFee: fee,
+        discount,
+        transactionCount: payment.transactions.length,
+        itemTypes: [...new Set(itemTypes)],
+        qrTransactionId: payment.qrCode?.transactionId,
+      },
+    };
+  });
+}
+
+export async function fetchRetohubApiSummary(dateRange?: DateRange) {
+  const client = getRetohubApiClient();
+
+  const where: Record<string, unknown> = {};
+  if (dateRange) {
+    where.createdAt = { gte: dateRange.from, lte: dateRange.to };
+  }
+
+  const payments = await client.payment.findMany({
+    where,
+    include: {
+      transactions: { include: { transactionItems: true } },
+    },
+  });
+
+  let totalVolume = 0;
+  const byStatus: Record<string, { count: number; amount: number }> = {};
+  const byGateway: Record<string, { count: number; amount: number }> = {};
+  const byPaymentMethod: Record<string, { count: number; amount: number }> = {};
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  for (const payment of payments as any[]) {
+    const totalBase = payment.baseAmount?.toNumber() ?? 0;
+    const fee = payment.paymentFee?.toNumber() ?? 0;
+    const discount = (payment.baseAmountDiscount?.toNumber() ?? 0) +
+      (payment.paymentFeeDiscount?.toNumber() ?? 0);
+    const amount = totalBase + fee - discount;
+    const status = mapStatus(payment.status);
+    const method = mapPaymentMethod(payment.paymentType);
+    const itemTypes = payment.transactions
+      .flatMap((t: any) => t.transactionItems.map((i: any) => i.type))
+      .filter(Boolean);
+    const gateway = mapItemTypeToGateway(itemTypes[0] ?? null);
+
+    totalVolume += amount;
+
+    if (!byStatus[status]) byStatus[status] = { count: 0, amount: 0 };
+    byStatus[status].count++;
+    byStatus[status].amount += amount;
+
+    if (!byGateway[gateway]) byGateway[gateway] = { count: 0, amount: 0 };
+    byGateway[gateway].count++;
+    byGateway[gateway].amount += amount;
+
+    if (!byPaymentMethod[method]) byPaymentMethod[method] = { count: 0, amount: 0 };
+    byPaymentMethod[method].count++;
+    byPaymentMethod[method].amount += amount;
+  }
+
+  return {
+    totalVolume,
+    totalCount: payments.length,
+    byStatus,
+    byGateway,
+    byPaymentMethod,
+  };
+}

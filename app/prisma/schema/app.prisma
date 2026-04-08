@@ -1,0 +1,25 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../../node_modules/.prisma/client/app"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("APP_DATABASE_URL")
+}
+
+model Memo {
+  id          String   @id @default(uuid())
+  date        DateTime
+  amount      Decimal  @db.Decimal(12, 2)
+  type        String   // PAYMENT, WITHDRAWAL, ADJUSTMENT
+  category    String?
+  description String
+  reference   String?
+  attachment  String?
+  createdBy   String?  @map("created_by")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("memos")
+}

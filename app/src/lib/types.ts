@@ -1,0 +1,62 @@
+export type TransactionSource = "gmo-gateway" | "retohub-api" | "retohub-vendor" | "memo";
+
+export type TransactionStatus = "paid" | "pending" | "failed" | "canceled";
+
+export type TransactionType = "payment" | "withdrawal" | "refund" | "subscription" | "memo";
+
+export type PaymentMethod =
+  | "credit_card"
+  | "debit_card"
+  | "qr_code"
+  | "bank_transfer"
+  | "credit"
+  | "manual";
+
+export type Gateway =
+  | "2c2p"
+  | "scb"
+  | "wepay"
+  | "catsnsoup"
+  | "kabasakal"
+  | "uid"
+  | "rav"
+  | "manual"
+  | "other";
+
+export interface UnifiedTransaction {
+  id: string;
+  source: TransactionSource;
+  date: Date;
+  amount: number;
+  currency: string;
+  status: TransactionStatus;
+  type: TransactionType;
+  paymentMethod: PaymentMethod;
+  gateway: Gateway;
+  reference: string;
+  description: string | null;
+  metadata: Record<string, unknown> | null;
+}
+
+export interface SummaryData {
+  totalVolume: number;
+  totalCount: number;
+  byStatus: Record<TransactionStatus, { count: number; amount: number }>;
+  byGateway: Record<string, { count: number; amount: number }>;
+  bySource: Record<string, { count: number; amount: number }>;
+  byPaymentMethod: Record<string, { count: number; amount: number }>;
+}
+
+export interface DateRange {
+  from: Date;
+  to: Date;
+}
+
+export interface TransactionFilter {
+  dateRange?: DateRange;
+  source?: TransactionSource[];
+  status?: TransactionStatus[];
+  gateway?: Gateway[];
+  paymentMethod?: PaymentMethod[];
+  search?: string;
+}

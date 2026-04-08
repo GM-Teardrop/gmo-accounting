@@ -12,4 +12,4 @@ Analyze all three subproject folders (gmo-payment-gateway, retohub-api, retohub-
 5. [x] Create retohub-api.md in project root
 6. [x] Create retohub-vendor.md in project root
 7. [x] Update PROJECT.md
-8. [ ] Git commit
+8. [x] Git commit (f873de9)

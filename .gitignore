@@ -6,3 +6,8 @@ retohub-vendor
 # Environment files
 .env
 .env.*
+
+# App encrypted config and node_modules
+app/config/credentials.enc
+app/node_modules/
+gmo-accounting.config

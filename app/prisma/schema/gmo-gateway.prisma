@@ -1,0 +1,109 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../../node_modules/.prisma/client/gmo-gateway"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("GMO_GATEWAY_DATABASE_URL")
+}
+
+model Merchant {
+  id           String        @id @default(uuid())
+  name         String
+  apiKey       String?       @map("api_key")
+  callbackUrl  String?       @map("callback_url")
+  createdAt    DateTime?     @default(now()) @map("created_at")
+  updatedAt    DateTime?     @updatedAt @map("updated_at")
+  transactions Transaction[]
+  invoices     Invoice[]
+
+  @@map("Merchants")
+}
+
+model Transaction {
+  id                  String    @id @default(uuid())
+  merchantId          String    @map("merchant_id")
+  subscriptionId      String?   @map("subscription_id")
+  paymentType         String?   @map("payment_type")       // ONE_TIME, RECURRING
+  paymentMethod       String?   @map("payment_method")     // CREDIT_CARD, DEBIT_CARD, QR_CODE
+  paymentGateway      String?   @map("payment_gateway")    // PAYMENT_2C2P, SCB, OTHER
+  status              String?   // PENDING, PAID, FAILED, CANCELED
+  paymentToken        String?   @map("payment_token")
+  recurringUniqueId   String?   @map("recurring_unique_id")
+  reference1          String?
+  reference2          String?
+  reference3          String?
+  frontendCallbackUrl String?   @map("frontend_callback_url")
+  backendCallbackUrl  String?   @map("backend_callback_url")
+  qrImageBase64       String?   @map("qr_image_base64")
+  expiryDate          DateTime? @map("expiry_date")
+  requiredDocuments   Json?     @map("required_documents")
+  paidAt              DateTime? @map("paid_at")
+  qrAt                DateTime? @map("qr_at")
+  createdAt           DateTime? @default(now()) @map("created_at")
+  updatedAt           DateTime? @updatedAt @map("updated_at")
+
+  merchant     Merchant      @relation(fields: [merchantId], references: [id])
+  invoice      Invoice?
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id])
+
+  @@map("Transactions")
+}
+
+model Invoice {
+  id            String    @id @default(uuid())
+  invoiceNumber String?   @unique @map("invoice_number")
+  amount        Decimal?  @db.Decimal(12, 2)
+  totalAmount   Decimal?  @map("total_amount") @db.Decimal(12, 2)
+  status        String?
+  source        String?   // INTERNAL, SCB, PAYMENT_2C2P, PEAK, OTHER
+  document      String?
+  documentView  String?   @map("document_view")
+  peakInvoiceId String?   @map("peak_invoice_id")
+  issuedDate    DateTime? @map("issued_date")
+  dueDate       DateTime? @map("due_date")
+  paidAt        DateTime? @map("paid_at")
+  merchantId    String?   @map("merchant_id")
+  transactionId String?   @unique @map("transaction_id")
+  createdAt     DateTime? @default(now()) @map("created_at")
+  updatedAt     DateTime? @updatedAt @map("updated_at")
+
+  merchant    Merchant?    @relation(fields: [merchantId], references: [id])
+  transaction Transaction? @relation(fields: [transactionId], references: [id])
+
+  @@map("Invoices")
+}
+
+model Subscription {
+  id                 String        @id @default(uuid())
+  merchantId         String        @map("merchant_id")
+  subscriptionPlanId String?       @map("subscription_plan_id")
+  status             String?       // ACTIVE, INACTIVE, PENDING, CANCELED
+  startDate          DateTime?     @map("start_date")
+  expireDate         DateTime?     @map("expire_date")
+  chargeNextDate     DateTime?     @map("charge_next_date")
+  createdAt          DateTime?     @default(now()) @map("created_at")
+  updatedAt          DateTime?     @updatedAt @map("updated_at")
+
+  subscriptionPlan SubscriptionPlan? @relation(fields: [subscriptionPlanId], references: [id])
+  transactions     Transaction[]
+
+  @@map("Subscriptions")
+}
+
+model SubscriptionPlan {
+  id                    String         @id @default(uuid())
+  name                  String?
+  amount                Decimal?       @db.Decimal(12, 2)
+  recurring             Boolean?       @default(false)
+  recurringInterval     Int?           @map("recurring_interval")
+  recurringIntervalType String?        @map("recurring_interval_type") // MONTHLY, YEARLY
+  currencyType          String?        @map("currency_type")           // THB, USD, etc.
+  createdAt             DateTime?      @default(now()) @map("created_at")
+  updatedAt             DateTime?      @updatedAt @map("updated_at")
+
+  subscriptions Subscription[]
+
+  @@map("SubscriptionPlans")
+}

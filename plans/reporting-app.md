@@ -356,28 +356,28 @@ model Memo {
 
 ## Implementation Steps
 
-### Phase 1: Project Setup
-- [ ] Initialize Next.js 15 with App Router, TypeScript, Tailwind CSS
-- [ ] Set up Prisma with multi-datasource configuration (all PostgreSQL)
-- [ ] Define app DB schema (memos) and run migration on app DB
-- [ ] Define readonly Prisma schemas for 3 external databases
-- [ ] Add `config/credentials.json` and `gmo-accounting.config` to .gitignore
+### Phase 1: Project Setup ✅
+- [x] Initialize Next.js 15 (16.2.2) with App Router, TypeScript, Tailwind CSS
+- [x] Set up Prisma with multi-datasource configuration (all PostgreSQL)
+- [x] Define app DB schema (memos) — `prisma/schema/app.prisma`
+- [x] Define readonly Prisma schemas for 3 external databases
+- [x] Add `config/credentials.enc` and `gmo-accounting.config` to .gitignore
 
-### Phase 2: Config System
-- [ ] Implement `lib/crypto.ts` — AES-256-GCM encrypt/decrypt + PBKDF2 key derivation
-- [ ] Implement `lib/config.ts` — read/write `credentials.enc` (machine key) + encode/decode `.config` (password)
-- [ ] Implement `scripts/setup.ts` — CLI to create `config/credentials.enc` interactively
-- [ ] Implement `lib/db/clients.ts` — Prisma client manager (decrypts credentials.enc on startup)
-- [ ] Build setup page (`/setup`) — first-time manual entry or import with password
-- [ ] Build settings page — view connections, export (with password), import (with password)
-- [ ] Add middleware — redirect to /setup if credentials.enc missing
+### Phase 2: Config System ✅
+- [x] Implement `lib/crypto.ts` — AES-256-GCM encrypt/decrypt + PBKDF2 key derivation
+- [x] Implement `lib/config.ts` — read/write `credentials.enc` (machine key) + encode/decode `.config` (password)
+- [x] Implement `scripts/setup.ts` — CLI to create `config/credentials.enc` interactively
+- [x] Implement `lib/db/clients.ts` — Prisma client manager (decrypts credentials.enc on startup)
+- [x] Build setup page (`/setup`) — first-time manual entry or import with password
+- [x] Build settings page — view connections, export (with password), import (with password)
+- [x] Add proxy (`proxy.ts`) + client-side config check hook (Next 16 renamed middleware → proxy)
 
-### Phase 3: Data Layer
-- [ ] Build query functions for GMO Gateway transactions
-- [ ] Build query functions for Retohub API payments/transactions
-- [ ] Build query functions for Retohub Vendor partner transactions
-- [ ] Create unified transaction normalizer (map each source → UnifiedTransaction)
-- [ ] Build aggregation functions for summary data
+### Phase 3: Data Layer ✅
+- [x] Build query functions for GMO Gateway transactions
+- [x] Build query functions for Retohub API payments/transactions
+- [x] Build query functions for Retohub Vendor partner transactions
+- [x] Create unified transaction normalizer (`lib/db/unified.ts`)
+- [x] Build aggregation functions for summary data
 
 ### Phase 4: Review & Adjust Report Columns/Formulas ← STOP HERE FOR USER REVIEW
 - [ ] Present unified transaction columns and mapping from each source DB
