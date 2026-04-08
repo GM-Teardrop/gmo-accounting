@@ -1,6 +1,10 @@
 import { getGmoGatewayClient } from "./clients";
 import type { UnifiedTransaction, TransactionFilter, DateRange } from "../types";
 
+// The gmo-gateway DB stores timestamps as 'timestamp without time zone' in Asia/Bangkok (UTC+7).
+// We use AT TIME ZONE to convert to UTC for correct comparison and output.
+const TZ = "Asia/Bangkok";
+
 function mapStatus(status: string | null): UnifiedTransaction["status"] {
   switch (status?.toUpperCase()) {
     case "PAID": return "paid";
@@ -43,7 +47,8 @@ export async function fetchGmoGatewayTransactions(
   let sql = `
     SELECT t.id, t.payment_type, t.payment_method, t.payment_gateway,
            t.status::text as status, t.payment_token, t.reference1, t.reference2, t.reference3,
-           t.paid_at, t.created_at,
+           (t.paid_at AT TIME ZONE '${TZ}') AT TIME ZONE 'UTC' as paid_at,
+           (t.created_at AT TIME ZONE '${TZ}') AT TIME ZONE 'UTC' as created_at,
            i.invoice_number, i.amount, i.total_amount,
            m.name as merchant_name
     FROM "Transactions" t
@@ -55,7 +60,8 @@ export async function fetchGmoGatewayTransactions(
   let paramIndex = 1;
 
   if (filter?.dateRange) {
-    sql += ` AND t.paid_at >= $${paramIndex} AND t.paid_at <= $${paramIndex + 1}`;
+    // Compare stored local time (converted to timestamptz) against UTC params
+    sql += ` AND (t.paid_at AT TIME ZONE '${TZ}') >= $${paramIndex} AND (t.paid_at AT TIME ZONE '${TZ}') <= $${paramIndex + 1}`;
     params.push(filter.dateRange.from, filter.dateRange.to);
     paramIndex += 2;
   }
@@ -73,7 +79,7 @@ export async function fetchGmoGatewayTransactions(
   sql += ` ORDER BY t.paid_at DESC`;
 
   if (process.env.NODE_ENV === "development") {
-    console.log("[gmo-gateway] query:", { sql: sql.replace(/\s+/g, " ").trim(), params });
+    console.log("[gmo-gateway] query params:", params);
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -84,8 +90,8 @@ export async function fetchGmoGatewayTransactions(
     if (rows.length > 0) {
       const first = rows[0];
       const last = rows[rows.length - 1];
-      console.log("[gmo-gateway] first:", { id: first.id, paid_at: first.paid_at, created_at: first.created_at, status: first.status, amount: first.total_amount ?? first.amount });
-      console.log("[gmo-gateway] last:", { id: last.id, paid_at: last.paid_at, created_at: last.created_at, status: last.status, amount: last.total_amount ?? last.amount });
+      console.log("[gmo-gateway] first:", { id: first.id, paid_at: first.paid_at, status: first.status, amount: Number(first.total_amount ?? first.amount ?? 0) });
+      console.log("[gmo-gateway] last:", { id: last.id, paid_at: last.paid_at, status: last.status, amount: Number(last.total_amount ?? last.amount ?? 0) });
     }
   }
 
@@ -127,12 +133,12 @@ export async function fetchGmoGatewaySummary(dateRange?: DateRange) {
   const params: unknown[] = [];
 
   if (dateRange) {
-    sql += ` AND t.paid_at >= $1 AND t.paid_at <= $2`;
+    sql += ` AND (t.paid_at AT TIME ZONE '${TZ}') >= $1 AND (t.paid_at AT TIME ZONE '${TZ}') <= $2`;
     params.push(dateRange.from, dateRange.to);
   }
 
   if (process.env.NODE_ENV === "development") {
-    console.log("[gmo-gateway-summary] query:", { params });
+    console.log("[gmo-gateway-summary] params:", params);
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
