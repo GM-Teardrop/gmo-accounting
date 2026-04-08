@@ -55,7 +55,7 @@ export async function fetchGmoGatewayTransactions(
   let paramIndex = 1;
 
   if (filter?.dateRange) {
-    sql += ` AND t.created_at >= $${paramIndex} AND t.created_at <= $${paramIndex + 1}`;
+    sql += ` AND t.paid_at >= $${paramIndex} AND t.paid_at <= $${paramIndex + 1}`;
     params.push(filter.dateRange.from, filter.dateRange.to);
     paramIndex += 2;
   }
@@ -113,7 +113,7 @@ export async function fetchGmoGatewaySummary(dateRange?: DateRange) {
   const params: unknown[] = [];
 
   if (dateRange) {
-    sql += ` AND t.created_at >= $1 AND t.created_at <= $2`;
+    sql += ` AND t.paid_at >= $1 AND t.paid_at <= $2`;
     params.push(dateRange.from, dateRange.to);
   }
 
