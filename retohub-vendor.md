@@ -1,5 +1,7 @@
 # Retohub Vendor — Subproject Analysis (Payment Focus)
 
+> **Last updated:** 2026-04-08
+
 ## Project Overview
 
 **Framework:** FastAPI (Python 3.11+) backend + Next.js 15 (TypeScript) frontend

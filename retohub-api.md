@@ -1,5 +1,7 @@
 # Retohub API — Subproject Analysis (Payment Focus)
 
+> **Last updated:** 2026-04-08
+
 ## Project Overview
 
 **Framework:** Django 5.0.2 + Django REST Framework 3.14.0 (Python)

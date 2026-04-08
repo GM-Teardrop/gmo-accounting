@@ -1,5 +1,7 @@
 # GMO Payment Gateway — Subproject Analysis (Payment Focus)
 
+> **Last updated:** 2026-04-08
+
 ## Project Overview
 
 **Project Name:** Vekin Payment API (GMO Payment Gateway)
