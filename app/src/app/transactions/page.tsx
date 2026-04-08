@@ -252,7 +252,11 @@ export default function TransactionsPage() {
               ) : (
                 data.map((tx) => (
                   <tr key={tx.id} className="border-b border-gray-800/50 hover:bg-gray-800/30">
-                    <td className="px-4 py-3 text-gray-200 font-medium">{getReportDate(tx.paidDate, timeMode)}</td>
+                    <td className="px-4 py-3 text-gray-200 font-medium">
+                      {tx.metadata?.reportingDate
+                        ? new Date(tx.metadata.reportingDate as string).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" })
+                        : getReportDate(tx.paidDate, timeMode)}
+                    </td>
                     <td className="px-4 py-3">
                       <span className={`px-2 py-0.5 rounded text-xs ${SOURCE_COLORS[tx.source] ?? "bg-gray-700 text-gray-300"}`}>
                         {tx.source}
