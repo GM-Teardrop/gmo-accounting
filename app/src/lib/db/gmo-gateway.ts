@@ -42,7 +42,7 @@ export async function fetchGmoGatewayTransactions(
 
   let sql = `
     SELECT t.id, t.payment_type, t.payment_method, t.payment_gateway,
-           t.status, t.payment_token, t.reference1, t.reference2, t.reference3,
+           t.status::text as status, t.payment_token, t.reference1, t.reference2, t.reference3,
            t.paid_at, t.created_at,
            i.invoice_number, i.amount, i.total_amount,
            m.name as merchant_name
@@ -60,7 +60,7 @@ export async function fetchGmoGatewayTransactions(
     paramIndex += 2;
   }
   if (filter?.status?.length) {
-    sql += ` AND t.status = ANY($${paramIndex}::text[])`;
+    sql += ` AND t.status::text = ANY($${paramIndex}::text[])`;
     params.push(filter.status.map((s) => s.toUpperCase()));
     paramIndex++;
   }
@@ -104,7 +104,7 @@ export async function fetchGmoGatewaySummary(dateRange?: DateRange) {
   const client = getGmoGatewayClient();
 
   let sql = `
-    SELECT t.id, t.status, t.payment_method, t.payment_gateway,
+    SELECT t.id, t.status::text as status, t.payment_method, t.payment_gateway,
            i.amount, i.total_amount
     FROM "Transactions" t
     LEFT JOIN "Invoices" i ON i.transactions_id = t.id
