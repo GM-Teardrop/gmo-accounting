@@ -40,46 +40,63 @@ export async function fetchGmoGatewayTransactions(
 ): Promise<UnifiedTransaction[]> {
   const client = getGmoGatewayClient();
 
-  const where: Record<string, unknown> = {};
+  // Use raw SQL to avoid Prisma type mismatches (DB uses integer IDs, not UUIDs)
+  let sql = `
+    SELECT t.id, t.payment_type, t.payment_method, t.payment_gateway,
+           t.status, t.payment_token, t.reference1, t.reference2, t.reference3,
+           t.paid_at, t.created_at,
+           i.invoice_number, i.amount, i.total_amount,
+           m.name as merchant_name
+    FROM "Transactions" t
+    LEFT JOIN "Invoices" i ON i.transaction_id = t.id
+    LEFT JOIN "Merchants" m ON m.id = t.merchant_id
+    WHERE 1=1
+  `;
+  const params: unknown[] = [];
+  let paramIndex = 1;
+
   if (filter?.dateRange) {
-    where.createdAt = { gte: filter.dateRange.from, lte: filter.dateRange.to };
+    sql += ` AND t.created_at >= $${paramIndex} AND t.created_at <= $${paramIndex + 1}`;
+    params.push(filter.dateRange.from, filter.dateRange.to);
+    paramIndex += 2;
   }
   if (filter?.status?.length) {
-    where.status = { in: filter.status.map((s) => s.toUpperCase()) };
+    sql += ` AND t.status = ANY($${paramIndex}::text[])`;
+    params.push(filter.status.map((s) => s.toUpperCase()));
+    paramIndex++;
   }
   if (filter?.search) {
-    where.OR = [
-      { id: { contains: filter.search, mode: "insensitive" } },
-      { reference1: { contains: filter.search, mode: "insensitive" } },
-      { reference2: { contains: filter.search, mode: "insensitive" } },
-    ];
+    sql += ` AND (t.id::text ILIKE $${paramIndex} OR t.reference1 ILIKE $${paramIndex} OR t.reference2 ILIKE $${paramIndex})`;
+    params.push(`%${filter.search}%`);
+    paramIndex++;
   }
 
-  const transactions = await client.transaction.findMany({
-    where,
-    orderBy: { createdAt: "desc" },
-  });
+  sql += ` ORDER BY t.created_at DESC`;
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return transactions.map((tx: any): UnifiedTransaction => ({
+  const rows: any[] = await client.$queryRawUnsafe(sql, ...params);
+
+  return rows.map((tx): UnifiedTransaction => ({
     id: `gmo-${tx.id}`,
     source: "gmo-gateway",
-    paidDate: tx.paidAt ?? null,
-    createdAt: tx.createdAt ?? new Date(),
-    amount: 0, // amount lives on Invoice — loaded separately in summary
+    paidDate: tx.paid_at ?? null,
+    createdAt: tx.created_at ?? new Date(),
+    amount: Number(tx.total_amount ?? tx.amount ?? 0),
     currency: "THB",
     status: mapStatus(tx.status),
-    type: mapType(tx.paymentType),
-    paymentMethod: mapPaymentMethod(tx.paymentMethod),
-    gateway: mapGateway(tx.paymentGateway),
-    reference: tx.id,
-    description: null,
+    type: mapType(tx.payment_type),
+    paymentMethod: mapPaymentMethod(tx.payment_method),
+    gateway: mapGateway(tx.payment_gateway),
+    reference: String(tx.id),
+    description: tx.merchant_name ?? null,
     metadata: {
       transactionId: tx.id,
-      paymentToken: tx.paymentToken,
+      invoiceNumber: tx.invoice_number,
+      paymentToken: tx.payment_token,
       reference1: tx.reference1,
       reference2: tx.reference2,
       reference3: tx.reference3,
+      merchantName: tx.merchant_name,
     },
   }));
 }
@@ -87,24 +104,33 @@ export async function fetchGmoGatewayTransactions(
 export async function fetchGmoGatewaySummary(dateRange?: DateRange) {
   const client = getGmoGatewayClient();
 
-  const where: Record<string, unknown> = {};
+  let sql = `
+    SELECT t.id, t.status, t.payment_method, t.payment_gateway,
+           i.amount, i.total_amount
+    FROM "Transactions" t
+    LEFT JOIN "Invoices" i ON i.transaction_id = t.id
+    WHERE 1=1
+  `;
+  const params: unknown[] = [];
+
   if (dateRange) {
-    where.createdAt = { gte: dateRange.from, lte: dateRange.to };
+    sql += ` AND t.created_at >= $1 AND t.created_at <= $2`;
+    params.push(dateRange.from, dateRange.to);
   }
 
-  const transactions = await client.transaction.findMany({ where });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rows: any[] = await client.$queryRawUnsafe(sql, ...params);
 
   let totalVolume = 0;
   const byStatus: Record<string, { count: number; amount: number }> = {};
   const byGateway: Record<string, { count: number; amount: number }> = {};
   const byPaymentMethod: Record<string, { count: number; amount: number }> = {};
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  for (const tx of transactions as any[]) {
-    const amount = 0; // amount lives on Invoice — schema relation needs fixing
+  for (const tx of rows) {
+    const amount = Number(tx.total_amount ?? tx.amount ?? 0);
     const status = mapStatus(tx.status);
-    const gateway = mapGateway(tx.paymentGateway);
-    const method = mapPaymentMethod(tx.paymentMethod);
+    const gateway = mapGateway(tx.payment_gateway);
+    const method = mapPaymentMethod(tx.payment_method);
 
     totalVolume += amount;
 
@@ -123,7 +149,7 @@ export async function fetchGmoGatewaySummary(dateRange?: DateRange) {
 
   return {
     totalVolume,
-    totalCount: transactions.length,
+    totalCount: rows.length,
     byStatus,
     byGateway,
     byPaymentMethod,
