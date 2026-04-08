@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { useConfigCheck } from "@/lib/hooks/useConfigCheck";
 import { Search, ChevronLeft, ChevronRight } from "lucide-react";
 import { DateRangePicker, getDefaultUtcRange } from "../date-range-picker";
-import { formatDateForMode, type TimeMode } from "@/lib/date-utils";
+import { formatDateForMode, getReportDate, type TimeMode } from "@/lib/date-utils";
 
 interface Transaction {
   id: string;
@@ -64,7 +64,7 @@ export default function TransactionsPage() {
   // Filters
   const [search, setSearch] = useState("");
   const [sourceFilter, setSourceFilter] = useState<string[]>(["gmo-gateway"]);
-  const [statusFilter, setStatusFilter] = useState<string[]>([]);
+  const [statusFilter, setStatusFilter] = useState<string[]>(["paid"]);
   const [limit] = useState(50);
 
   // Date range (UTC ISO strings) + time mode for display
@@ -197,6 +197,7 @@ export default function TransactionsPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-gray-800 text-gray-400 text-left">
+                <th className="px-4 py-3 font-medium">Report Date</th>
                 <th className="px-4 py-3 font-medium">Source</th>
                 <th className="px-4 py-3 font-medium">Reference</th>
                 <th className="px-4 py-3 font-medium">Paid Date</th>
@@ -212,7 +213,7 @@ export default function TransactionsPage() {
               {loading ? (
                 Array.from({ length: 10 }).map((_, i) => (
                   <tr key={i} className="border-b border-gray-800/50">
-                    {Array.from({ length: 9 }).map((_, j) => (
+                    {Array.from({ length: 10 }).map((_, j) => (
                       <td key={j} className="px-4 py-3">
                         <div className="h-4 bg-gray-800 rounded animate-pulse" />
                       </td>
@@ -221,13 +222,14 @@ export default function TransactionsPage() {
                 ))
               ) : data.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-4 py-8 text-center text-gray-500">
+                  <td colSpan={10} className="px-4 py-8 text-center text-gray-500">
                     No transactions found
                   </td>
                 </tr>
               ) : (
                 data.map((tx) => (
                   <tr key={tx.id} className="border-b border-gray-800/50 hover:bg-gray-800/30">
+                    <td className="px-4 py-3 text-gray-200 font-medium">{getReportDate(tx.paidDate, timeMode)}</td>
                     <td className="px-4 py-3">
                       <span className={`px-2 py-0.5 rounded text-xs ${SOURCE_COLORS[tx.source] ?? "bg-gray-700 text-gray-300"}`}>
                         {tx.source}
@@ -236,7 +238,7 @@ export default function TransactionsPage() {
                     <td className="px-4 py-3 font-mono text-xs text-gray-300 max-w-40 truncate" title={tx.reference}>
                       {tx.reference}
                     </td>
-                    <td className="px-4 py-3 text-gray-300">{formatDateForMode(tx.paidDate, timeMode)}</td>
+                    <td className="px-4 py-3 text-gray-300 text-xs">{formatDateForMode(tx.paidDate, timeMode, true)}</td>
                     <td className="px-4 py-3 text-gray-500 text-xs">{formatDateForMode(tx.createdAt, timeMode, true)}</td>
                     <td className="px-4 py-3 text-right font-mono text-gray-200">{formatAmount(tx.amount)}</td>
                     <td className="px-4 py-3">

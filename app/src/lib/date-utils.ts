@@ -87,6 +87,26 @@ export function formatDateForMode(dateStr: string | null, mode: TimeMode, includ
   return `${datePart} ${timePart}`;
 }
 
+/**
+ * Get the "report date" from a UTC date string.
+ * - utc: UTC date portion
+ * - local: UTC+7 date portion
+ * - localbank: UTC+7 date, but 23:00+ counts as next calendar day
+ */
+export function getReportDate(dateStr: string | null, mode: TimeMode): string {
+  if (!dateStr) return "—";
+  const d = new Date(dateStr);
+  if (mode !== "utc") {
+    d.setUTCHours(d.getUTCHours() + LOCAL_OFFSET_HOURS);
+  }
+  if (mode === "localbank" && d.getUTCHours() >= 23) {
+    d.setUTCDate(d.getUTCDate() + 1);
+  }
+  return d.toLocaleDateString("en-GB", {
+    day: "2-digit", month: "short", year: "numeric", timeZone: "UTC",
+  });
+}
+
 export const TIME_MODE_LABELS: Record<TimeMode, string> = {
   utc: "UTC",
   local: "Local (UTC+7)",
