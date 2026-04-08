@@ -26,7 +26,7 @@ Build a unified payment reporting application that aggregates payment data from 
 | **Framework** | Next.js 15 (App Router) | Team uses Next.js in retohub-vendor, RSC for direct DB queries |
 | **App Database** | **PostgreSQL** (server) | Shared by all users — memos, settings visible to everyone |
 | **External DBs** | PostgreSQL x3 (readonly) | Connect to existing subproject databases |
-| **Config Storage** | Local `config/credentials.json` (git-ignored) | App reads directly on startup, no password |
+| **Config Storage** | Local `config/credentials.enc` (git-ignored, encrypted) | Machine-key encrypted, app decrypts automatically |
 | **Config Transfer** | Encrypted `gmo-accounting.config` | Password only for export/import between users |
 | **Runtime** | `localhost:3000` | Each user runs `npm run dev` on their own machine |
 
@@ -37,9 +37,9 @@ Build a unified payment reporting application that aggregates payment data from 
 ┌─────────────────────────┐        ┌─────────────────────────┐
 │  Next.js App            │        │  Next.js App            │
 │                         │        │                         │
-│  config/credentials.json│        │  config/credentials.json│
-│  (local, git-ignored)   │        │  (local, git-ignored)   │
-│  app reads directly     │        │  app reads directly     │
+│  config/credentials.enc │        │  config/credentials.enc │
+│  (encrypted, git-ignored)│       │  (encrypted, git-ignored)│
+│  machine-key auto-decrypt│       │  machine-key auto-decrypt│
 │  no password on startup │        │  no password on startup │
 └────────┬────────────────┘        └────────┬────────────────┘
          │                                  │
@@ -64,7 +64,7 @@ Build a unified payment reporting application that aggregates payment data from 
    ┌──────────────────────────────────┐
    │  npm run setup  (or /settings)   │
    │  → Enter 4 DB credentials        │
-   │  → Saved to config/credentials.json │
+   │  → Encrypted & saved to config/credentials.enc │
    │  → App works immediately          │
    └──────────────┬───────────────────┘
                   │
@@ -81,7 +81,8 @@ Build a unified payment reporting application that aggregates payment data from 
    │  Settings page → Import           │
    │  → Upload gmo-accounting.config   │
    │  → Enter import password          │
-   │  → Decrypts → saves locally       │
+   │  → Decrypts → re-encrypts with machine key │
+   │  → Saves to config/credentials.enc │
    │  → App works immediately          │
    └──────────────────────────────────┘
 ```
@@ -90,91 +91,101 @@ Build a unified payment reporting application that aggregates payment data from 
 
 ## Config System
 
-### Two-Layer Design
+### Two-Layer Design — Both Encrypted
 
-**Layer 1: Local credentials** (`config/credentials.json`) — git-ignored
-- App reads this directly on startup — **no password needed**
-- Created by `npm run setup`, by direct entry on `/settings`, or by importing a config file
+**Layer 1: Local config** (`config/credentials.enc`) — git-ignored, encrypted at rest
+- Encrypted with **machine-derived key** (AES-256-GCM)
+- App decrypts automatically on startup — **no password needed**
+- Key derived from: `os.hostname() + os.userInfo().username + os.homedir() + APP_SALT`
+- Tied to the machine + OS user — cannot be read if file is copied to another machine
 - If this file is missing → app redirects to `/setup` page
 
 **Layer 2: Portable config** (`gmo-accounting.config`) — encrypted transfer file
+- Encrypted with **user-provided password** (AES-256-GCM + PBKDF2)
 - Password **only asked when exporting or importing**
-- Used to share credentials between users securely
-- Not used at runtime — only for transfer
+- Portable — can be shared between users, works on any machine with the password
 
-### Local Config File (`config/credentials.json`)
+### How Encryption Works
 
-```json
-{
-  "app_db": {
-    "host": "db.example.com",
-    "port": 5432,
-    "user": "app_user",
-    "password": "***",
-    "database": "gmo_accounting"
-  },
-  "gmo_gateway": {
-    "host": "db.example.com",
-    "port": 5432,
-    "user": "readonly_user",
-    "password": "***",
-    "database": "gmo_gateway"
-  },
-  "retohub_api": {
-    "host": "db.example.com",
-    "port": 5432,
-    "user": "readonly_user",
-    "password": "***",
-    "database": "retohub_api"
-  },
-  "retohub_vendor": {
-    "host": "db.example.com",
-    "port": 5432,
-    "user": "readonly_user",
-    "password": "***",
-    "database": "retohub_vendor"
-  }
+```
+LOCAL FILE (config/credentials.enc)
+  Key source:  machine-derived (hostname + username + homedir + app salt)
+  Key method:  SHA-256 hash of combined machine identity
+  Encryption:  AES-256-GCM
+  Password:    NOT needed — auto-derived from machine
+  Portability: NO — only works on the same machine + OS user
+  Purpose:     Credentials never stored as plaintext on disk
+
+EXPORT FILE (gmo-accounting.config)
+  Key source:  user-provided password
+  Key method:  PBKDF2 (100k iterations, SHA-512)
+  Encryption:  AES-256-GCM
+  Password:    REQUIRED — entered on export and import
+  Portability: YES — works on any machine with the password
+  Purpose:     Securely share credentials between team members
+```
+
+### Machine-Derived Key (Local File)
+
+```typescript
+import { createHash } from 'crypto';
+import os from 'os';
+
+const APP_SALT = 'gmo-accounting-v1'; // hardcoded app identifier
+
+function getMachineKey(): Buffer {
+  const identity = [
+    os.hostname(),
+    os.userInfo().username,
+    os.homedir(),
+    APP_SALT,
+  ].join('::');
+  return createHash('sha256').update(identity).digest();
 }
 ```
 
-- Git-ignored — never committed
-- Plaintext on local machine only (user's own computer)
-- No password needed to read — app loads it on startup
+- No password prompt — deterministic per machine + user
+- File is encrypted on disk — not readable by other users or if copied elsewhere
+- If user changes machine → must re-import from `gmo-accounting.config`
 
-### Encrypted Config File (`gmo-accounting.config`)
-
-For sharing between users only. Password prompted on export and import.
+### File Format (Both Files)
 
 ```
-File structure (binary):
+Binary structure:
 ┌──────────────────────────────────────────┐
-│ Magic bytes: "GMOACC" (6 bytes)          │
-│ Version: 1 (2 bytes)                     │
-│ Salt (32 bytes)                          │
-│ IV (16 bytes)                            │
-│ Auth Tag (16 bytes)                      │
-│ Ciphertext (N bytes)                     │
+│ Magic bytes: "GMOACC" (6 bytes)          │  ← identifies file type
+│ Version: 1 (1 byte)                      │  ← format version
+│ Type: 'L' or 'P' (1 byte)               │  ← L=local, P=portable
+│ Salt (32 bytes)                          │  ← PBKDF2 salt (portable) or zeros (local)
+│ IV (16 bytes)                            │  ← AES-GCM nonce
+│ Auth Tag (16 bytes)                      │  ← AES-GCM auth tag
+│ Ciphertext (N bytes)                     │  ← encrypted JSON payload
 └──────────────────────────────────────────┘
 
-Encryption: AES-256-GCM
-Key derivation: PBKDF2 (100k iterations, SHA-512) from password + salt
-Wrong password → auth tag fails → clear error
+Decrypted content (in memory only):
+{
+  "app_db":         { "host", "port", "user", "password", "database" },
+  "gmo_gateway":    { "host", "port", "user", "password", "database" },
+  "retohub_api":    { "host", "port", "user", "password", "database" },
+  "retohub_vendor": { "host", "port", "user", "password", "database" }
+}
 ```
 
 ### Export Flow (Settings Page)
 1. User clicks "Export Config"
 2. Modal asks for an **export password**
-3. Reads `config/credentials.json`
-4. Encrypts with AES-256-GCM using the password
-5. Downloads `gmo-accounting.config` to user's computer
+3. Decrypts local `config/credentials.enc` (using machine key)
+4. Re-encrypts with AES-256-GCM using the user's password (PBKDF2)
+5. Downloads `gmo-accounting.config` (portable, type='P')
 
 ### Import Flow (Settings Page or Setup Page)
 1. User clicks "Import Config"
 2. Uploads `gmo-accounting.config` file
 3. Modal asks for the **import password**
-4. Decrypts the file
-5. Saves result to `config/credentials.json`
-6. App reloads with new connections
+4. Decrypts portable file using password
+5. Re-encrypts with machine-derived key
+6. Saves as `config/credentials.enc` (local, type='L')
+7. App reloads with new connections
 
 ---
 
@@ -199,9 +210,9 @@ All 4 are PostgreSQL on servers. The app itself runs locally.
 ## App Pages & Features
 
 ### 0. Setup Page (`/setup`) — first-time only
-- Shown when `config/credentials.json` doesn't exist
+- Shown when `config/credentials.enc` doesn't exist
 - Two options:
-  - **Manual**: Enter 4 DB credentials directly → saves to local config
+  - **Manual**: Enter 4 DB credentials directly → encrypts with machine key → saves locally
   - **Import**: Upload `gmo-accounting.config` + password → decrypts → saves
 
 ### 1. Dashboard — Summary Report (`/`)
@@ -262,9 +273,9 @@ gmo-accounting/
 │   └── ui/                       # Shared UI components
 ├── lib/
 │   ├── crypto.ts                 # AES-256-GCM encrypt/decrypt + PBKDF2
-│   ├── config.ts                 # Read/write credentials.json, encode/decode .config file
+│   ├── config.ts                 # Read/write credentials.enc (machine key) + encode/decode .config file (password)
 │   ├── db/
-│   │   ├── clients.ts            # Prisma client manager (reads credentials.json on startup)
+│   │   ├── clients.ts            # Prisma client manager (decrypts credentials.enc on startup)
 │   │   ├── gmo-gateway.ts        # GMO Gateway DB queries
 │   │   ├── retohub-api.ts        # Retohub API DB queries
 │   │   ├── retohub-vendor.ts     # Retohub Vendor DB queries
@@ -279,9 +290,9 @@ gmo-accounting/
 │   │   └── retohub-vendor.prisma # Retohub Vendor readonly schema
 │   └── migrations/               # Only for app DB
 ├── config/
-│   └── credentials.json          # Local DB credentials (git-ignored, plaintext on local only)
+│   └── credentials.enc           # Local DB credentials (git-ignored, machine-key encrypted)
 ├── scripts/
-│   └── setup.ts                  # CLI: create credentials.json interactively
+│   └── setup.ts                  # CLI: create credentials.enc interactively
 ├── public/
 ├── package.json
 ├── tailwind.config.ts
@@ -291,7 +302,7 @@ gmo-accounting/
 
 ### .gitignore additions
 ```
-config/credentials.json
+config/credentials.enc
 gmo-accounting.config
 ```
 
@@ -354,12 +365,12 @@ model Memo {
 
 ### Phase 2: Config System
 - [ ] Implement `lib/crypto.ts` — AES-256-GCM encrypt/decrypt + PBKDF2 key derivation
-- [ ] Implement `lib/config.ts` — read/write `credentials.json` + encode/decode `.config` file
-- [ ] Implement `scripts/setup.ts` — CLI to create `config/credentials.json` interactively
-- [ ] Implement `lib/db/clients.ts` — Prisma client manager (reads credentials.json on startup)
+- [ ] Implement `lib/config.ts` — read/write `credentials.enc` (machine key) + encode/decode `.config` (password)
+- [ ] Implement `scripts/setup.ts` — CLI to create `config/credentials.enc` interactively
+- [ ] Implement `lib/db/clients.ts` — Prisma client manager (decrypts credentials.enc on startup)
 - [ ] Build setup page (`/setup`) — first-time manual entry or import with password
 - [ ] Build settings page — view connections, export (with password), import (with password)
-- [ ] Add middleware — redirect to /setup if credentials.json missing
+- [ ] Add middleware — redirect to /setup if credentials.enc missing
 
 ### Phase 3: Data Layer
 - [ ] Build query functions for GMO Gateway transactions
@@ -422,10 +433,11 @@ Crypto: Node.js built-in `crypto` — no extra packages.
 
 | Concern | Solution |
 |---------|----------|
-| DB credentials in repo | `config/credentials.json` is git-ignored, never committed |
-| Sharing credentials | Export encrypts with password → `gmo-accounting.config` |
-| Importing credentials | Password required to decrypt → saves to local `credentials.json` |
-| App startup | Reads local `credentials.json` directly — **no password prompt** |
+| DB credentials on disk | `config/credentials.enc` — AES-256-GCM encrypted with machine-derived key, git-ignored |
+| Sharing credentials | Export re-encrypts with user password → `gmo-accounting.config` |
+| Importing credentials | Password to decrypt → re-encrypted with machine key → saved as `credentials.enc` |
+| App startup | Decrypts `credentials.enc` with machine key — **no password prompt** |
+| File copied to other machine | Machine key differs → decryption fails → must re-import with password |
 | External DB writes | Readonly PostgreSQL users + readonly Prisma schemas |
 | Wrong import password | AES-GCM auth tag fails → clear error, nothing saved |
 | Multi-user data | Shared PostgreSQL app DB — all users see same memos |
