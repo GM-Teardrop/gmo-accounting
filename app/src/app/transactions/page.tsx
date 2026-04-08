@@ -25,6 +25,7 @@ interface Transaction {
 interface ApiResponse {
   data: Transaction[];
   total: number;
+  totalAmount: number;
   page: number;
   limit: number;
   totalPages: number;
@@ -55,6 +56,7 @@ export default function TransactionsPage() {
 
   const [data, setData] = useState<Transaction[]>([]);
   const [total, setTotal] = useState(0);
+  const [totalAmount, setTotalAmount] = useState(0);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -99,6 +101,7 @@ export default function TransactionsPage() {
         } else {
           setData(res.data);
           setTotal(res.total);
+          setTotalAmount(res.totalAmount ?? 0);
           setTotalPages(res.totalPages);
           setError(null);
           setSourceErrors(res.errors ?? []);
@@ -141,6 +144,26 @@ export default function TransactionsPage() {
           ))}
         </div>
       )}
+
+      {/* Summary bar */}
+      <div className="flex gap-4 mb-4">
+        <div className="bg-gray-900 border border-gray-800 rounded-lg px-4 py-2.5 flex items-baseline gap-2">
+          <span className="text-xs text-gray-500">Total Amount</span>
+          {loading ? (
+            <div className="h-5 w-28 bg-gray-800 rounded animate-pulse" />
+          ) : (
+            <span className="text-lg font-bold text-gray-100">{formatAmount(totalAmount)} <span className="text-xs text-gray-500">THB</span></span>
+          )}
+        </div>
+        <div className="bg-gray-900 border border-gray-800 rounded-lg px-4 py-2.5 flex items-baseline gap-2">
+          <span className="text-xs text-gray-500">Transactions</span>
+          {loading ? (
+            <div className="h-5 w-12 bg-gray-800 rounded animate-pulse" />
+          ) : (
+            <span className="text-lg font-bold text-gray-100">{total.toLocaleString()}</span>
+          )}
+        </div>
+      </div>
 
       {/* Filters bar */}
       <div className="flex flex-wrap items-center gap-3 mb-4">

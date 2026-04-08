@@ -37,9 +37,12 @@ export async function GET(request: NextRequest) {
     const start = (page - 1) * limit;
     const paginated = transactions.slice(start, start + limit);
 
+    const totalAmount = transactions.reduce((sum, tx) => sum + tx.amount, 0);
+
     return NextResponse.json({
       data: paginated,
       total: transactions.length,
+      totalAmount,
       page,
       limit,
       totalPages: Math.ceil(transactions.length / limit),
