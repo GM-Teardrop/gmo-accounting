@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { useConfigCheck } from "@/lib/hooks/useConfigCheck";
-import { DateRangePicker, getDefaultUtcRange } from "./date-range-picker";
+import { DateRangePicker, getDefaultRange } from "./date-range-picker";
 import type { TimeMode } from "@/lib/date-utils";
 import type { SummaryData } from "@/lib/types";
 
@@ -18,9 +18,9 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
   const [sourceErrors, setSourceErrors] = useState<{ source: string; error: string }[]>([]);
 
-  const fetchSummary = useCallback((from: string, to: string, _mode?: TimeMode) => {
+  const fetchSummary = useCallback((from: string, to: string, mode?: TimeMode) => {
     setLoading(true);
-    const params = new URLSearchParams({ from, to });
+    const params = new URLSearchParams({ from, to, mode: mode ?? "localbank" });
     fetch(`/api/summary?${params}`)
       .then((r) => r.json())
       .then((data) => {
@@ -36,10 +36,10 @@ export default function Home() {
       .finally(() => setLoading(false));
   }, []);
 
-  // Load with default range (current month, local time)
+  // Load with default range (last month, localbank)
   useEffect(() => {
-    const { from, to } = getDefaultUtcRange();
-    fetchSummary(from, to);
+    const { from, to } = getDefaultRange();
+    fetchSummary(from, to, "localbank");
   }, [fetchSummary]);
 
   const paidCount = summary?.byStatus?.paid?.count ?? 0;

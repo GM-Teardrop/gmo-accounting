@@ -7,6 +7,7 @@ import type {
   TransactionFilter,
   SummaryData,
   DateRange,
+  TimeMode,
 } from "../types";
 
 export interface FetchResult {
@@ -93,11 +94,12 @@ async function safeSummary<T>(source: string, fn: () => Promise<T>, fallback: T)
 }
 
 export async function fetchUnifiedSummary(
-  dateRange?: DateRange
+  dateRange?: DateRange,
+  timeMode?: TimeMode
 ): Promise<SummaryData & { errors: { source: string; error: string }[] }> {
   // Summary uses gmo-gateway ONLY as primary source of received amounts
   // Other projects (retohub-api, retohub-vendor) just make requests to this gateway
-  const gmoR = await safeSummary("gmo-gateway", () => fetchGmoGatewaySummary(dateRange), emptySummary);
+  const gmoR = await safeSummary("gmo-gateway", () => fetchGmoGatewaySummary(dateRange, timeMode), emptySummary);
   const gmo = gmoR.data;
   const errors: { source: string; error: string }[] = [];
   if (gmoR.error) errors.push(gmoR.error);
@@ -120,7 +122,7 @@ export async function fetchUnifiedSummary(
 
   // byGateway and byPaymentMethod need per-transaction filtering, use gmo summary directly
   // (gmo summary includes all statuses — we need to recompute from transactions for active only)
-  const filter: TransactionFilter = { source: ["gmo-gateway"] };
+  const filter: TransactionFilter = { source: ["gmo-gateway"], timeMode };
   if (dateRange) filter.dateRange = dateRange;
   const { transactions: gmoTx, errors: txErrors } = await fetchAllTransactions(filter);
   for (const e of txErrors) errors.push(e);

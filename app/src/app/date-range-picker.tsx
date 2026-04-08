@@ -20,8 +20,13 @@ export function DateRangePicker({ onRangeChange }: DateRangePickerProps) {
   const [timeMode, setTimeMode] = useState<TimeMode>("localbank");
 
   function apply() {
-    const range = toUtcRange(from, to, timeMode);
-    onRangeChange(range.from, range.to, timeMode);
+    if (timeMode === "localbank") {
+      // Send raw calendar dates — SQL will filter by reporting_date
+      onRangeChange(from, to, timeMode);
+    } else {
+      const range = toUtcRange(from, to, timeMode);
+      onRangeChange(range.from, range.to, timeMode);
+    }
   }
 
   // Auto-apply on first render handled by parent calling with defaults
@@ -72,8 +77,8 @@ export function DateRangePicker({ onRangeChange }: DateRangePickerProps) {
   );
 }
 
-/** Returns the default UTC range for initial load (localbank mode, last month) */
-export function getDefaultUtcRange(): { from: string; to: string } {
-  const defaults = getLastMonthRange();
-  return toUtcRange(defaults.from, defaults.to, "localbank");
+/** Returns the default range for initial load (localbank mode, last month) */
+export function getDefaultRange(): { from: string; to: string } {
+  // localbank sends raw calendar dates
+  return getLastMonthRange();
 }

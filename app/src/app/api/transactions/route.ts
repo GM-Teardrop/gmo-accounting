@@ -1,12 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fetchAllTransactions } from "@/lib/db/unified";
-import type { TransactionFilter, TransactionSource, TransactionStatus, Gateway, PaymentMethod } from "@/lib/types";
+import type { TransactionFilter, TransactionSource, TransactionStatus, Gateway, PaymentMethod, TimeMode } from "@/lib/types";
 
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = request.nextUrl;
 
     const filter: TransactionFilter = {};
+
+    const mode = (searchParams.get("mode") ?? "localbank") as TimeMode;
+    filter.timeMode = mode;
 
     const from = searchParams.get("from");
     const to = searchParams.get("to");

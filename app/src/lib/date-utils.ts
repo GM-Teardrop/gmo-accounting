@@ -1,4 +1,4 @@
-export type TimeMode = "utc" | "local" | "localbank";
+export type { TimeMode } from "./types";
 
 const LOCAL_OFFSET_HOURS = 7; // UTC+7
 

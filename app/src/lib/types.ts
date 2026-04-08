@@ -53,8 +53,11 @@ export interface DateRange {
   to: Date;
 }
 
+export type TimeMode = "utc" | "local" | "localbank";
+
 export interface TransactionFilter {
   dateRange?: DateRange;
+  timeMode?: TimeMode;
   source?: TransactionSource[];
   status?: TransactionStatus[];
   gateway?: Gateway[];

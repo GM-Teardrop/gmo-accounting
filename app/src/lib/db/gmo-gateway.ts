@@ -1,5 +1,5 @@
 import { getGmoGatewayClient } from "./clients";
-import type { UnifiedTransaction, TransactionFilter, DateRange } from "../types";
+import type { UnifiedTransaction, TransactionFilter, DateRange, TimeMode } from "../types";
 
 // The gmo-gateway DB stores timestamps as 'timestamp without time zone' in UTC.
 // For banking day report date: convert to Bangkok, add 1hr so 23:00+ rolls to next day, take DATE.
@@ -59,9 +59,14 @@ export async function fetchGmoGatewayTransactions(
   let paramIndex = 1;
 
   if (filter?.dateRange) {
-    // Data is UTC, params are UTC — direct comparison
-    sql += ` AND t.paid_at >= $${paramIndex} AND t.paid_at <= $${paramIndex + 1}`;
-    params.push(filter.dateRange.from, filter.dateRange.to);
+    if (filter.timeMode === "localbank") {
+      // Filter by banking day reporting_date (date only)
+      sql += ` AND DATE((t.paid_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok') + INTERVAL '60 minutes') >= $${paramIndex}::date AND DATE((t.paid_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok') + INTERVAL '60 minutes') <= $${paramIndex + 1}::date`;
+      params.push(filter.dateRange.from, filter.dateRange.to);
+    } else {
+      sql += ` AND t.paid_at >= $${paramIndex} AND t.paid_at <= $${paramIndex + 1}`;
+      params.push(filter.dateRange.from, filter.dateRange.to);
+    }
     paramIndex += 2;
   }
   if (filter?.status?.length) {
@@ -120,7 +125,7 @@ export async function fetchGmoGatewayTransactions(
   }));
 }
 
-export async function fetchGmoGatewaySummary(dateRange?: DateRange) {
+export async function fetchGmoGatewaySummary(dateRange?: DateRange, timeMode?: TimeMode) {
   const client = getGmoGatewayClient();
 
   let sql = `
@@ -133,8 +138,11 @@ export async function fetchGmoGatewaySummary(dateRange?: DateRange) {
   const params: unknown[] = [];
 
   if (dateRange) {
-    // Data is UTC, params are UTC — direct comparison
-    sql += ` AND t.paid_at >= $1 AND t.paid_at <= $2`;
+    if (timeMode === "localbank") {
+      sql += ` AND DATE((t.paid_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok') + INTERVAL '60 minutes') >= $1::date AND DATE((t.paid_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok') + INTERVAL '60 minutes') <= $2::date`;
+    } else {
+      sql += ` AND t.paid_at >= $1 AND t.paid_at <= $2`;
+    }
     params.push(dateRange.from, dateRange.to);
   }
 

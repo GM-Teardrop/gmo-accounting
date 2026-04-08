@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useConfigCheck } from "@/lib/hooks/useConfigCheck";
 import { Search, ChevronLeft, ChevronRight } from "lucide-react";
-import { DateRangePicker, getDefaultUtcRange } from "../date-range-picker";
+import { DateRangePicker, getDefaultRange } from "../date-range-picker";
 import { formatDateForMode, getReportDate, type TimeMode } from "@/lib/date-utils";
 
 interface Transaction {
@@ -70,7 +70,7 @@ export default function TransactionsPage() {
   const [limit] = useState(50);
 
   // Date range (UTC ISO strings) + time mode for display
-  const defaultRange = useRef(getDefaultUtcRange());
+  const defaultRange = useRef(getDefaultRange());
   const [dateFrom, setDateFrom] = useState(defaultRange.current.from);
   const [dateTo, setDateTo] = useState(defaultRange.current.to);
   const [timeMode, setTimeMode] = useState<TimeMode>("localbank");
@@ -89,6 +89,7 @@ export default function TransactionsPage() {
     params.set("limit", String(limit));
     params.set("from", dateFrom);
     params.set("to", dateTo);
+    params.set("mode", timeMode);
     if (search) params.set("search", search);
     sourceFilter.forEach((s) => params.append("source", s));
     statusFilter.forEach((s) => params.append("status", s));
