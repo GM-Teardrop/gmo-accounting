@@ -111,17 +111,23 @@ export async function fetchUnifiedSummary(
   const memo = memoR.data;
   const errors = [gmoR.error, rapiR.error, rvndR.error, memoR.error].filter((e): e is { source: string; error: string } => !!e);
 
+  const allByStatus = mergeRecords(gmo.byStatus, rapi.byStatus, rvnd.byStatus);
+
+  // Total volume = paid + pending only (exclude failed/canceled)
+  const activeVolume = (allByStatus.paid?.amount ?? 0) + (allByStatus.pending?.amount ?? 0);
+  const activeCount = (allByStatus.paid?.count ?? 0) + (allByStatus.pending?.count ?? 0);
+
   const summary: SummaryData & { errors: { source: string; error: string }[] } = {
-    totalVolume: gmo.totalVolume + rapi.totalVolume + rvnd.totalVolume + memo.netImpact,
-    totalCount: gmo.totalCount + rapi.totalCount + rvnd.totalCount + memo.totalCount,
-    byStatus: mergeRecords(gmo.byStatus, rapi.byStatus, rvnd.byStatus),
+    totalVolume: activeVolume + memo.netImpact,
+    totalCount: activeCount + memo.totalCount,
+    byStatus: allByStatus,
     byGateway: mergeRecords(gmo.byGateway, rapi.byGateway, rvnd.byGateway, {
       manual: { count: memo.totalCount, amount: memo.netImpact },
     }),
     bySource: {
-      "gmo-gateway": { count: gmo.totalCount, amount: gmo.totalVolume },
-      "retohub-api": { count: rapi.totalCount, amount: rapi.totalVolume },
-      "retohub-vendor": { count: rvnd.totalCount, amount: rvnd.totalVolume },
+      "gmo-gateway": activeOnly(gmo.byStatus),
+      "retohub-api": activeOnly(rapi.byStatus),
+      "retohub-vendor": activeOnly(rvnd.byStatus),
       memo: { count: memo.totalCount, amount: memo.netImpact },
     },
     byPaymentMethod: mergeRecords(
@@ -134,6 +140,12 @@ export async function fetchUnifiedSummary(
   };
 
   return summary;
+}
+
+function activeOnly(byStatus: Record<string, { count: number; amount: number }>): { count: number; amount: number } {
+  const paid = byStatus.paid ?? { count: 0, amount: 0 };
+  const pending = byStatus.pending ?? { count: 0, amount: 0 };
+  return { count: paid.count + pending.count, amount: paid.amount + pending.amount };
 }
 
 function mergeRecords(

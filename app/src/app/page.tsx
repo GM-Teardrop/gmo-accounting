@@ -61,13 +61,13 @@ export default function Home() {
         </div>
       )}
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        <Card label="Total Volume" loading={loading}>
+      {/* Summary Cards — totals exclude failed/canceled */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
+        <Card label="Total Volume (paid + pending)" loading={loading}>
           <span className="text-2xl font-bold">{formatAmount(summary?.totalVolume ?? 0)}</span>
           <span className="text-xs text-gray-500 ml-1">THB</span>
         </Card>
-        <Card label="Total Transactions" loading={loading}>
+        <Card label="Active Transactions" loading={loading}>
           <span className="text-2xl font-bold">{(summary?.totalCount ?? 0).toLocaleString()}</span>
         </Card>
         <Card label="Paid" loading={loading} accent="emerald">
@@ -79,6 +79,24 @@ export default function Home() {
           <span className="text-xs text-gray-500 ml-2">{formatAmount(pendingAmount)} THB</span>
         </Card>
       </div>
+
+      {/* Failed/Canceled info bar */}
+      {!loading && (failedCount > 0 || canceledCount > 0) && (
+        <div className="flex gap-4 mb-8 text-xs text-gray-500">
+          {failedCount > 0 && (
+            <span className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-red-500" />
+              Failed: {failedCount.toLocaleString()} ({formatAmount(failedAmount)} THB)
+            </span>
+          )}
+          {canceledCount > 0 && (
+            <span className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-gray-500" />
+              Canceled: {canceledCount.toLocaleString()} ({formatAmount(canceledAmount)} THB)
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Status Breakdown */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
