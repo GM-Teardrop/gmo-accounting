@@ -106,8 +106,11 @@ export async function fetchUnifiedSummary(
   // Also fetch memo summary for netImpact calc
   const memoR = await safeSummary("memo", () => fetchMemoSummary(dateRange), emptyMemo);
   const memo = memoR.data;
-  const errors = [...txErrors];
-  if (memoR.error) errors.push(memoR.error);
+  // Deduplicate errors by source (memo can fail in both tx fetch and summary fetch)
+  const errorMap = new Map<string, { source: string; error: string }>();
+  for (const e of txErrors) errorMap.set(e.source, e);
+  if (memoR.error) errorMap.set(memoR.error.source, memoR.error);
+  const errors = [...errorMap.values()];
 
   const ACTIVE_STATUSES = new Set(["paid", "pending"]);
 
