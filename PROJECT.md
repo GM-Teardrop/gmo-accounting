@@ -10,10 +10,13 @@ gmo-accounting/
 ├── .claude/           # Claude Code settings and hooks
 ├── plans/             # Task plan files
 ├── app/               # Next.js reporting app
-├── linked-projects/   # Symlinks to external projects (git-ignored)
-│   ├── gmo-payment-gateway -> symlink
-│   ├── retohub-api         -> symlink
-│   └── retohub-vendor      -> symlink
+├── linked-projects/   # Symlinks + analysis docs (git-ignored except .md files)
+│   ├── gmo-payment-gateway/   -> symlink (DO NOT edit contents)
+│   ├── retohub-api/           -> symlink (DO NOT edit contents)
+│   ├── retohub-vendor/        -> symlink (DO NOT edit contents)
+│   ├── gmo-payment-gateway.md # Analysis doc (editable)
+│   ├── retohub-api.md         # Analysis doc (editable)
+│   └── retohub-vendor.md      # Analysis doc (editable)
 └── ...                # Project files (updated as project grows)
 ```
 
@@ -26,7 +29,9 @@ gmo-accounting/
   - `linked-projects/` folder (all symlinks) is excluded
   - All environment files (`.env`, `.env.*`) are excluded
 
-## Subproject Analysis Files
+## Linked Projects
+
+All under `linked-projects/`. **NEVER edit any file inside the symlink subfolders** — those are external projects. Only the `.md` analysis files in `linked-projects/` are editable.
 
 - `gmo-payment-gateway.md` — Payment gateway analysis (NestJS/TypeScript, 2C2P + SCB + Peak Account)
 - `retohub-api.md` — Main API payment analysis (Django/Python, buyer checkout, multi-seller transactions)

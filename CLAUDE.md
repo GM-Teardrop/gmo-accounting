@@ -9,6 +9,7 @@
 5. **Always update the plan file** after each implementation step succeeds, marking completed steps and noting any deviations.
 6. **Always git commit on `dev` branch** after each implementation is done. Never work on `main` directly.
 7. **NEVER read, open, cat, print, or access any `.env` file** (e.g. `.env`, `.env.local`, `.env.production`, `.env.*`) in any project folder or subfolder — not via the Read tool, Bash commands (`cat`, `head`, `tail`, `type`, `grep`, etc.), or any other method. The only exception is if the user **explicitly asks** and grants permission to read a specific `.env` file. This rule exists to protect secrets and credentials.
+8. **NEVER edit any file inside `linked-projects/` symlink subfolders** (e.g. `linked-projects/gmo-payment-gateway/`, `linked-projects/retohub-api/`, `linked-projects/retohub-vendor/`). Those are external projects — read-only for reference. **Only the `.md` analysis files** directly in `linked-projects/` (e.g. `linked-projects/gmo-payment-gateway.md`) may be edited when needed.
 
 ## Workflow
 

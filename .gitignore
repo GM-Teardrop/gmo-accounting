@@ -1,5 +1,7 @@
-# Symlink folders (external project references)
-linked-projects/
+# Symlink folders (external project references — track .md files only)
+linked-projects/gmo-payment-gateway
+linked-projects/retohub-api
+linked-projects/retohub-vendor
 
 # Environment files
 .env
