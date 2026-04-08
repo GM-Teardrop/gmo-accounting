@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { useConfigCheck } from "@/lib/hooks/useConfigCheck";
 import { Search, ChevronLeft, ChevronRight } from "lucide-react";
 import { DateRangePicker, getDefaultUtcRange } from "../date-range-picker";
+import { formatDateForMode, type TimeMode } from "@/lib/date-utils";
 
 interface Transaction {
   id: string;
@@ -48,18 +49,6 @@ function formatAmount(n: number): string {
   return n.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-function formatDate(dateStr: string | null): string {
-  if (!dateStr) return "—";
-  const d = new Date(dateStr);
-  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-}
-
-function formatDateTime(dateStr: string | null): string {
-  if (!dateStr) return "—";
-  const d = new Date(dateStr);
-  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
-    + " " + d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-}
 
 export default function TransactionsPage() {
   useConfigCheck();
@@ -78,14 +67,16 @@ export default function TransactionsPage() {
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [limit] = useState(50);
 
-  // Date range (UTC ISO strings)
+  // Date range (UTC ISO strings) + time mode for display
   const defaultRange = useRef(getDefaultUtcRange());
   const [dateFrom, setDateFrom] = useState(defaultRange.current.from);
   const [dateTo, setDateTo] = useState(defaultRange.current.to);
+  const [timeMode, setTimeMode] = useState<TimeMode>("localbank");
 
-  function handleRangeChange(from: string, to: string) {
+  function handleRangeChange(from: string, to: string, mode: TimeMode) {
     setDateFrom(from);
     setDateTo(to);
+    setTimeMode(mode);
     setPage(1);
   }
 
@@ -245,8 +236,8 @@ export default function TransactionsPage() {
                     <td className="px-4 py-3 font-mono text-xs text-gray-300 max-w-40 truncate" title={tx.reference}>
                       {tx.reference}
                     </td>
-                    <td className="px-4 py-3 text-gray-300">{formatDate(tx.paidDate)}</td>
-                    <td className="px-4 py-3 text-gray-500 text-xs">{formatDateTime(tx.createdAt)}</td>
+                    <td className="px-4 py-3 text-gray-300">{formatDateForMode(tx.paidDate, timeMode)}</td>
+                    <td className="px-4 py-3 text-gray-500 text-xs">{formatDateForMode(tx.createdAt, timeMode, true)}</td>
                     <td className="px-4 py-3 text-right font-mono text-gray-200">{formatAmount(tx.amount)}</td>
                     <td className="px-4 py-3">
                       <span className={`px-2 py-0.5 rounded text-xs ${STATUS_COLORS[tx.status] ?? "bg-gray-700 text-gray-300"}`}>

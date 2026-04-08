@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useConfigCheck } from "@/lib/hooks/useConfigCheck";
 import { DateRangePicker, getDefaultUtcRange } from "./date-range-picker";
+import type { TimeMode } from "@/lib/date-utils";
 import type { SummaryData } from "@/lib/types";
 
 function formatAmount(n: number): string {
@@ -17,7 +18,7 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
   const [sourceErrors, setSourceErrors] = useState<{ source: string; error: string }[]>([]);
 
-  const fetchSummary = useCallback((from: string, to: string) => {
+  const fetchSummary = useCallback((from: string, to: string, _mode?: TimeMode) => {
     setLoading(true);
     const params = new URLSearchParams({ from, to });
     fetch(`/api/summary?${params}`)

@@ -10,7 +10,7 @@ import {
 } from "@/lib/date-utils";
 
 interface DateRangePickerProps {
-  onRangeChange: (from: string, to: string) => void;
+  onRangeChange: (from: string, to: string, mode: TimeMode) => void;
 }
 
 export function DateRangePicker({ onRangeChange }: DateRangePickerProps) {
@@ -21,7 +21,7 @@ export function DateRangePicker({ onRangeChange }: DateRangePickerProps) {
 
   function apply() {
     const range = toUtcRange(from, to, timeMode);
-    onRangeChange(range.from, range.to);
+    onRangeChange(range.from, range.to, timeMode);
   }
 
   // Auto-apply on first render handled by parent calling with defaults

@@ -66,6 +66,27 @@ function shiftHours(dateStr: string, timeStr: string, offsetHours: number): stri
   return d.toISOString();
 }
 
+/**
+ * Format a UTC date string for display in the selected time mode.
+ * - utc: show as-is
+ * - local/localbank: shift to UTC+7
+ */
+export function formatDateForMode(dateStr: string | null, mode: TimeMode, includeTime = false): string {
+  if (!dateStr) return "—";
+  const d = new Date(dateStr);
+  if (mode !== "utc") {
+    d.setUTCHours(d.getUTCHours() + LOCAL_OFFSET_HOURS);
+  }
+  const datePart = d.toLocaleDateString("en-GB", {
+    day: "2-digit", month: "short", year: "numeric", timeZone: "UTC",
+  });
+  if (!includeTime) return datePart;
+  const timePart = d.toLocaleTimeString("en-GB", {
+    hour: "2-digit", minute: "2-digit", timeZone: "UTC",
+  });
+  return `${datePart} ${timePart}`;
+}
+
 export const TIME_MODE_LABELS: Record<TimeMode, string> = {
   utc: "UTC",
   local: "Local (UTC+7)",
