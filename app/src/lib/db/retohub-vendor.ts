@@ -35,89 +35,101 @@ export async function fetchRetohubVendorTransactions(
 ): Promise<UnifiedTransaction[]> {
   const client = getRetohubVendorClient();
 
-  const where: Record<string, unknown> = {};
+  // Use raw SQL to avoid Prisma enum conversion issues
+  let sql = `
+    SELECT pt.id, pt.partner_id, pt.product_id, pt.partner_tx_id,
+           pt.batch_partner_tx_id, pt.amount, pt.status::text as status,
+           pt.payment_method, pt.refund_info, pt.created_at,
+           vt.vendor
+    FROM partner_transactions pt
+    LEFT JOIN vendor_transactions vt ON vt.partner_transaction_id = pt.id
+      AND vt.id = (SELECT MIN(vt2.id) FROM vendor_transactions vt2 WHERE vt2.partner_transaction_id = pt.id)
+    WHERE 1=1
+  `;
+  const params: unknown[] = [];
+  let paramIndex = 1;
+
   if (filter?.dateRange) {
-    where.createdAt = { gte: filter.dateRange.from, lte: filter.dateRange.to };
+    sql += ` AND pt.created_at >= $${paramIndex} AND pt.created_at <= $${paramIndex + 1}`;
+    params.push(filter.dateRange.from, filter.dateRange.to);
+    paramIndex += 2;
   }
   if (filter?.status?.length) {
     const statusMap: Record<string, string> = {
       paid: "COMPLETED", pending: "PENDING", failed: "FAILED", canceled: "FAILED",
     };
-    where.status = {
-      in: filter.status.map((s) => statusMap[s] ?? s.toUpperCase()),
-    };
+    const mapped = filter.status.map((s) => statusMap[s] ?? s.toUpperCase());
+    sql += ` AND pt.status::text = ANY($${paramIndex}::text[])`;
+    params.push(mapped);
+    paramIndex++;
   }
   if (filter?.search) {
-    where.OR = [
-      { partnerTxId: { contains: filter.search, mode: "insensitive" } },
-      { batchPartnerTxId: { contains: filter.search, mode: "insensitive" } },
-    ];
+    sql += ` AND (pt.partner_tx_id ILIKE $${paramIndex} OR pt.batch_partner_tx_id ILIKE $${paramIndex})`;
+    params.push(`%${filter.search}%`);
+    paramIndex++;
   }
 
-  const transactions = await client.partnerTransaction.findMany({
-    where,
-    include: {
-      vendorTransactions: true,
-      payments: true,
-    },
-    orderBy: { createdAt: "desc" },
-  });
+  sql += ` ORDER BY pt.created_at DESC`;
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return transactions.map((tx: any): UnifiedTransaction => {
-    const primaryVendor = tx.vendorTransactions[0]?.vendor ?? null;
+  const rows: any[] = await client.$queryRawUnsafe(sql, ...params);
 
-    return {
-      id: `rvnd-${tx.id}`,
-      source: "retohub-vendor",
-      paidDate: null,
-      createdAt: tx.createdAt ?? new Date(),
-      amount: tx.amount?.toNumber() ?? 0,
-      currency: "THB",
-      status: mapStatus(tx.status),
-      type: "payment",
-      paymentMethod: mapPaymentMethod(tx.paymentMethod),
-      gateway: mapVendorToGateway(primaryVendor),
-      reference: tx.partnerTxId ?? String(tx.id),
-      description: tx.batchPartnerTxId ? `Batch: ${tx.batchPartnerTxId}` : null,
-      metadata: {
-        partnerTransactionId: tx.id,
-        partnerTxId: tx.partnerTxId,
-        batchPartnerTxId: tx.batchPartnerTxId,
-        partnerId: tx.partnerId,
-        productId: tx.productId,
-        vendor: primaryVendor,
-        paymentStatus: tx.payments[0]?.paymentStatus,
-        refundInfo: tx.refundInfo,
-      },
-    };
-  });
+  return rows.map((tx): UnifiedTransaction => ({
+    id: `rvnd-${tx.id}`,
+    source: "retohub-vendor",
+    paidDate: null,
+    createdAt: tx.created_at ?? new Date(),
+    amount: Number(tx.amount ?? 0),
+    currency: "THB",
+    status: mapStatus(tx.status),
+    type: "payment",
+    paymentMethod: mapPaymentMethod(tx.payment_method),
+    gateway: mapVendorToGateway(tx.vendor),
+    reference: tx.partner_tx_id ?? String(tx.id),
+    description: tx.batch_partner_tx_id ? `Batch: ${tx.batch_partner_tx_id}` : null,
+    metadata: {
+      partnerTransactionId: tx.id,
+      partnerTxId: tx.partner_tx_id,
+      batchPartnerTxId: tx.batch_partner_tx_id,
+      partnerId: tx.partner_id,
+      productId: tx.product_id,
+      vendor: tx.vendor,
+      refundInfo: tx.refund_info,
+    },
+  }));
 }
 
 export async function fetchRetohubVendorSummary(dateRange?: DateRange) {
   const client = getRetohubVendorClient();
 
-  const where: Record<string, unknown> = {};
+  let sql = `
+    SELECT pt.id, pt.amount, pt.status::text as status,
+           pt.payment_method, vt.vendor
+    FROM partner_transactions pt
+    LEFT JOIN vendor_transactions vt ON vt.partner_transaction_id = pt.id
+      AND vt.id = (SELECT MIN(vt2.id) FROM vendor_transactions vt2 WHERE vt2.partner_transaction_id = pt.id)
+    WHERE 1=1
+  `;
+  const params: unknown[] = [];
+
   if (dateRange) {
-    where.createdAt = { gte: dateRange.from, lte: dateRange.to };
+    sql += ` AND pt.created_at >= $1 AND pt.created_at <= $2`;
+    params.push(dateRange.from, dateRange.to);
   }
 
-  const transactions = await client.partnerTransaction.findMany({
-    where,
-    include: { vendorTransactions: true },
-  });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rows: any[] = await client.$queryRawUnsafe(sql, ...params);
 
   let totalVolume = 0;
   const byStatus: Record<string, { count: number; amount: number }> = {};
   const byGateway: Record<string, { count: number; amount: number }> = {};
   const byPaymentMethod: Record<string, { count: number; amount: number }> = {};
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  for (const tx of transactions as any[]) {
-    const amount = tx.amount?.toNumber() ?? 0;
+  for (const tx of rows) {
+    const amount = Number(tx.amount ?? 0);
     const status = mapStatus(tx.status);
-    const method = mapPaymentMethod(tx.paymentMethod);
-    const gateway = mapVendorToGateway(tx.vendorTransactions[0]?.vendor ?? null);
+    const method = mapPaymentMethod(tx.payment_method);
+    const gateway = mapVendorToGateway(tx.vendor);
 
     totalVolume += amount;
 
@@ -136,7 +148,7 @@ export async function fetchRetohubVendorSummary(dateRange?: DateRange) {
 
   return {
     totalVolume,
-    totalCount: transactions.length,
+    totalCount: rows.length,
     byStatus,
     byGateway,
     byPaymentMethod,

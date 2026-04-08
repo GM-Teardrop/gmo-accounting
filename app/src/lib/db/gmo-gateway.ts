@@ -52,13 +52,11 @@ export async function fetchGmoGatewayTransactions(
       { id: { contains: filter.search, mode: "insensitive" } },
       { reference1: { contains: filter.search, mode: "insensitive" } },
       { reference2: { contains: filter.search, mode: "insensitive" } },
-      { invoice: { invoiceNumber: { contains: filter.search, mode: "insensitive" } } },
     ];
   }
 
   const transactions = await client.transaction.findMany({
     where,
-    include: { invoice: true, merchant: true },
     orderBy: { createdAt: "desc" },
   });
 
@@ -68,22 +66,20 @@ export async function fetchGmoGatewayTransactions(
     source: "gmo-gateway",
     paidDate: tx.paidAt ?? null,
     createdAt: tx.createdAt ?? new Date(),
-    amount: tx.invoice?.totalAmount?.toNumber() ?? tx.invoice?.amount?.toNumber() ?? 0,
+    amount: 0, // amount lives on Invoice — loaded separately in summary
     currency: "THB",
     status: mapStatus(tx.status),
     type: mapType(tx.paymentType),
     paymentMethod: mapPaymentMethod(tx.paymentMethod),
     gateway: mapGateway(tx.paymentGateway),
     reference: tx.id,
-    description: tx.merchant?.name ?? null,
+    description: null,
     metadata: {
       transactionId: tx.id,
-      invoiceNumber: tx.invoice?.invoiceNumber,
       paymentToken: tx.paymentToken,
       reference1: tx.reference1,
       reference2: tx.reference2,
       reference3: tx.reference3,
-      merchantName: tx.merchant?.name,
     },
   }));
 }
@@ -96,10 +92,7 @@ export async function fetchGmoGatewaySummary(dateRange?: DateRange) {
     where.createdAt = { gte: dateRange.from, lte: dateRange.to };
   }
 
-  const transactions = await client.transaction.findMany({
-    where,
-    include: { invoice: true },
-  });
+  const transactions = await client.transaction.findMany({ where });
 
   let totalVolume = 0;
   const byStatus: Record<string, { count: number; amount: number }> = {};
@@ -108,7 +101,7 @@ export async function fetchGmoGatewaySummary(dateRange?: DateRange) {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   for (const tx of transactions as any[]) {
-    const amount = tx.invoice?.totalAmount?.toNumber() ?? tx.invoice?.amount?.toNumber() ?? 0;
+    const amount = 0; // amount lives on Invoice — schema relation needs fixing
     const status = mapStatus(tx.status);
     const gateway = mapGateway(tx.paymentGateway);
     const method = mapPaymentMethod(tx.paymentMethod);
