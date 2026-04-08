@@ -98,44 +98,76 @@ async function safeSummary<T>(source: string, fn: () => Promise<T>, fallback: T)
 export async function fetchUnifiedSummary(
   dateRange?: DateRange
 ): Promise<SummaryData & { errors: { source: string; error: string }[] }> {
-  const [gmoR, rapiR, rvndR, memoR] = await Promise.all([
-    safeSummary("gmo-gateway", () => fetchGmoGatewaySummary(dateRange), emptySummary),
-    safeSummary("retohub-api", () => fetchRetohubApiSummary(dateRange), emptySummary),
-    safeSummary("retohub-vendor", () => fetchRetohubVendorSummary(dateRange), emptySummary),
-    safeSummary("memo", () => fetchMemoSummary(dateRange), emptyMemo),
-  ]);
+  // Fetch all transactions to compute breakdowns with status filtering
+  const filter: TransactionFilter = {};
+  if (dateRange) filter.dateRange = dateRange;
+  const { transactions: allTx, errors: txErrors } = await fetchAllTransactions(filter);
 
-  const gmo = gmoR.data;
-  const rapi = rapiR.data;
-  const rvnd = rvndR.data;
+  // Also fetch memo summary for netImpact calc
+  const memoR = await safeSummary("memo", () => fetchMemoSummary(dateRange), emptyMemo);
   const memo = memoR.data;
-  const errors = [gmoR.error, rapiR.error, rvndR.error, memoR.error].filter((e): e is { source: string; error: string } => !!e);
+  const errors = [...txErrors];
+  if (memoR.error) errors.push(memoR.error);
 
-  const allByStatus = mergeRecords(gmo.byStatus, rapi.byStatus, rvnd.byStatus);
+  const ACTIVE_STATUSES = new Set(["paid", "pending"]);
 
-  // Total volume = paid + pending only (exclude failed/canceled)
-  const activeVolume = (allByStatus.paid?.amount ?? 0) + (allByStatus.pending?.amount ?? 0);
-  const activeCount = (allByStatus.paid?.count ?? 0) + (allByStatus.pending?.count ?? 0);
+  // All statuses for the byStatus breakdown (informational)
+  const byStatus: Record<string, { count: number; amount: number }> = {};
+  // Active-only breakdowns for everything else
+  const byGateway: Record<string, { count: number; amount: number }> = {};
+  const bySource: Record<string, { count: number; amount: number }> = {};
+  const byPaymentMethod: Record<string, { count: number; amount: number }> = {};
+
+  let totalVolume = 0;
+  let totalCount = 0;
+
+  for (const tx of allTx) {
+    if (tx.source === "memo") continue; // memos handled separately
+
+    const s = tx.status;
+    const amt = tx.amount;
+
+    // byStatus — all statuses
+    if (!byStatus[s]) byStatus[s] = { count: 0, amount: 0 };
+    byStatus[s].count++;
+    byStatus[s].amount += amt;
+
+    // Everything else — active only
+    if (!ACTIVE_STATUSES.has(s)) continue;
+
+    totalVolume += amt;
+    totalCount++;
+
+    const gw = tx.gateway;
+    if (!byGateway[gw]) byGateway[gw] = { count: 0, amount: 0 };
+    byGateway[gw].count++;
+    byGateway[gw].amount += amt;
+
+    const src = tx.source;
+    if (!bySource[src]) bySource[src] = { count: 0, amount: 0 };
+    bySource[src].count++;
+    bySource[src].amount += amt;
+
+    const pm = tx.paymentMethod;
+    if (!byPaymentMethod[pm]) byPaymentMethod[pm] = { count: 0, amount: 0 };
+    byPaymentMethod[pm].count++;
+    byPaymentMethod[pm].amount += amt;
+  }
+
+  // Add memo to totals
+  if (memo.totalCount > 0) {
+    byGateway.manual = { count: memo.totalCount, amount: memo.netImpact };
+    bySource.memo = { count: memo.totalCount, amount: memo.netImpact };
+    byPaymentMethod.manual = { count: memo.totalCount, amount: memo.netImpact };
+  }
 
   const summary: SummaryData & { errors: { source: string; error: string }[] } = {
-    totalVolume: activeVolume + memo.netImpact,
-    totalCount: activeCount + memo.totalCount,
-    byStatus: allByStatus,
-    byGateway: mergeRecords(gmo.byGateway, rapi.byGateway, rvnd.byGateway, {
-      manual: { count: memo.totalCount, amount: memo.netImpact },
-    }),
-    bySource: {
-      "gmo-gateway": activeOnly(gmo.byStatus),
-      "retohub-api": activeOnly(rapi.byStatus),
-      "retohub-vendor": activeOnly(rvnd.byStatus),
-      memo: { count: memo.totalCount, amount: memo.netImpact },
-    },
-    byPaymentMethod: mergeRecords(
-      gmo.byPaymentMethod,
-      rapi.byPaymentMethod,
-      rvnd.byPaymentMethod,
-      { manual: { count: memo.totalCount, amount: memo.netImpact } }
-    ),
+    totalVolume: totalVolume + memo.netImpact,
+    totalCount: totalCount + memo.totalCount,
+    byStatus,
+    byGateway,
+    bySource,
+    byPaymentMethod,
     errors,
   };
 
