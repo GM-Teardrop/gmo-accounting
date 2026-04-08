@@ -1,0 +1,8 @@
+# Symlink folders (external project references)
+gmo-payment-gateway
+retohub-api
+retohub-vendor
+
+# Environment files
+.env
+.env.*

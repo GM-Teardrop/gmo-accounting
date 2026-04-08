@@ -24,8 +24,12 @@ For every user request:
 ```
 gmo-accounting/
 ├── CLAUDE.md          # This file — project instructions and context
+├── .gitignore         # Git ignore rules
 ├── .claude/           # Claude Code settings and hooks
 ├── plans/             # Task plan files
+├── gmo-payment-gateway -> symlink (ignored by git)
+├── retohub-api        -> symlink (ignored by git)
+├── retohub-vendor     -> symlink (ignored by git)
 └── ...                # Project files (updated as project grows)
 ```
 
@@ -34,6 +38,9 @@ gmo-accounting/
 - **Default branch:** `dev` (all work happens here)
 - **`main`:** Protected — only merge from `dev` when ready
 - Always commit after each completed implementation
+- **`.gitignore` rules:**
+  - All symlink folders (`gmo-payment-gateway`, `retohub-api`, `retohub-vendor`) are excluded
+  - All environment files (`.env`, `.env.*`) are excluded
 
 ## Tech Stack
 
@@ -51,3 +58,4 @@ _(To be updated as dependencies are added)_
 
 - 2026-04-08: Initial CLAUDE.md created with core workflow rules.
 - 2026-04-08: Added git workflow — dev branch, commit after each implementation.
+- 2026-04-08: Added .gitignore — exclude symlink folders and .env.* files.
