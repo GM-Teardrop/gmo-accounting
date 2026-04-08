@@ -6,13 +6,13 @@ const LOCAL_OFFSET_HOURS = 7; // UTC+7
  * Get current month range (1st to last day) in the user's selected time mode.
  * Returns { from: "YYYY-MM-DD", to: "YYYY-MM-DD" } as date strings for the input fields.
  */
-export function getCurrentMonthRange(): { from: string; to: string } {
-  // Use UTC+7 for default display dates
+export function getLastMonthRange(): { from: string; to: string } {
+  // Use UTC+7 for display dates, default to LAST month
   const now = new Date(Date.now() + LOCAL_OFFSET_HOURS * 3600_000);
   const y = now.getUTCFullYear();
   const m = now.getUTCMonth();
-  const firstDay = new Date(Date.UTC(y, m, 1));
-  const lastDay = new Date(Date.UTC(y, m + 1, 0)); // last day of month
+  const firstDay = new Date(Date.UTC(y, m - 1, 1)); // 1st of last month
+  const lastDay = new Date(Date.UTC(y, m, 0)); // last day of last month
 
   return {
     from: firstDay.toISOString().slice(0, 10),

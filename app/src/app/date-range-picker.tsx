@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Calendar } from "lucide-react";
 import {
-  getCurrentMonthRange,
+  getLastMonthRange,
   toUtcRange,
   TIME_MODE_LABELS,
   type TimeMode,
@@ -14,10 +14,10 @@ interface DateRangePickerProps {
 }
 
 export function DateRangePicker({ onRangeChange }: DateRangePickerProps) {
-  const defaults = getCurrentMonthRange();
+  const defaults = getLastMonthRange();
   const [from, setFrom] = useState(defaults.from);
   const [to, setTo] = useState(defaults.to);
-  const [timeMode, setTimeMode] = useState<TimeMode>("local");
+  const [timeMode, setTimeMode] = useState<TimeMode>("localbank");
 
   function apply() {
     const range = toUtcRange(from, to, timeMode);
@@ -72,8 +72,8 @@ export function DateRangePicker({ onRangeChange }: DateRangePickerProps) {
   );
 }
 
-/** Returns the default UTC range for initial load (local mode, current month) */
+/** Returns the default UTC range for initial load (localbank mode, last month) */
 export function getDefaultUtcRange(): { from: string; to: string } {
-  const defaults = getCurrentMonthRange();
-  return toUtcRange(defaults.from, defaults.to, "local");
+  const defaults = getLastMonthRange();
+  return toUtcRange(defaults.from, defaults.to, "localbank");
 }
