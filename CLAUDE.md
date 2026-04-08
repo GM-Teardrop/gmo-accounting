@@ -8,6 +8,7 @@
 4. **Always update PROJECT.md** after every project change — new files, new conventions, architecture changes, dependency additions, config changes, etc.
 5. **Always update the plan file** after each implementation step succeeds, marking completed steps and noting any deviations.
 6. **Always git commit on `dev` branch** after each implementation is done. Never work on `main` directly.
+7. **NEVER read, open, cat, print, or access any `.env` file** (e.g. `.env`, `.env.local`, `.env.production`, `.env.*`) in any project folder or subfolder — not via the Read tool, Bash commands (`cat`, `head`, `tail`, `type`, `grep`, etc.), or any other method. The only exception is if the user **explicitly asks** and grants permission to read a specific `.env` file. This rule exists to protect secrets and credentials.
 
 ## Workflow
 
