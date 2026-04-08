@@ -57,7 +57,6 @@ export async function fetchRetohubApiTransactions(
       transactions: {
         include: { transactionItems: true },
       },
-      qrCode: true,
     },
     orderBy: { createdAt: "desc" },
   });
@@ -98,7 +97,7 @@ export async function fetchRetohubApiTransactions(
         discount,
         transactionCount: payment.transactions.length,
         itemTypes: [...new Set(itemTypes)],
-        qrTransactionId: payment.qrCode?.transactionId,
+        qrTransactionId: null,
       },
     };
   });
