@@ -9,9 +9,11 @@ gmo-accounting/
 ├── .gitignore         # Git ignore rules
 ├── .claude/           # Claude Code settings and hooks
 ├── plans/             # Task plan files
-├── gmo-payment-gateway -> symlink (ignored by git)
-├── retohub-api        -> symlink (ignored by git)
-├── retohub-vendor     -> symlink (ignored by git)
+├── app/               # Next.js reporting app
+├── linked-projects/   # Symlinks to external projects (git-ignored)
+│   ├── gmo-payment-gateway -> symlink
+│   ├── retohub-api         -> symlink
+│   └── retohub-vendor      -> symlink
 └── ...                # Project files (updated as project grows)
 ```
 
@@ -21,7 +23,7 @@ gmo-accounting/
 - **`main`:** Protected — only merge from `dev` when ready
 - Always commit after each completed implementation
 - **`.gitignore` rules:**
-  - All symlink folders (`gmo-payment-gateway`, `retohub-api`, `retohub-vendor`) are excluded
+  - `linked-projects/` folder (all symlinks) is excluded
   - All environment files (`.env`, `.env.*`) are excluded
 
 ## Subproject Analysis Files
