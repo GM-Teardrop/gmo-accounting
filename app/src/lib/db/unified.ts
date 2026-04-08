@@ -32,8 +32,12 @@ export async function fetchAllTransactions(
   const results = await Promise.all(fetchers);
   const all = results.flat();
 
-  // Sort by date descending
-  all.sort((a, b) => b.date.getTime() - a.date.getTime());
+  // Sort by paidDate descending (primary), fallback to createdAt
+  all.sort((a, b) => {
+    const aDate = a.paidDate ?? a.createdAt;
+    const bDate = b.paidDate ?? b.createdAt;
+    return bDate.getTime() - aDate.getTime();
+  });
 
   // Apply gateway filter (post-fetch since each source maps differently)
   if (filter?.gateway?.length) {

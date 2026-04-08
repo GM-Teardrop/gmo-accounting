@@ -66,14 +66,15 @@ export async function fetchGmoGatewayTransactions(
   return transactions.map((tx: any): UnifiedTransaction => ({
     id: `gmo-${tx.id}`,
     source: "gmo-gateway",
-    date: tx.paidAt ?? tx.createdAt ?? new Date(),
+    paidDate: tx.paidAt ?? null,
+    createdAt: tx.createdAt ?? new Date(),
     amount: tx.invoice?.totalAmount?.toNumber() ?? tx.invoice?.amount?.toNumber() ?? 0,
     currency: "THB",
     status: mapStatus(tx.status),
     type: mapType(tx.paymentType),
     paymentMethod: mapPaymentMethod(tx.paymentMethod),
     gateway: mapGateway(tx.paymentGateway),
-    reference: tx.invoice?.invoiceNumber ?? tx.id,
+    reference: tx.id,
     description: tx.merchant?.name ?? null,
     metadata: {
       transactionId: tx.id,

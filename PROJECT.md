@@ -95,3 +95,4 @@ See `app/package.json`. Key: next, react, @prisma/client, prisma, recharts, zod,
 - 2026-04-08: Added subproject analysis files (gmo-payment-gateway.md, retohub-api.md, retohub-vendor.md).
 - 2026-04-08: Created reporting app plan (plans/reporting-app.md).
 - 2026-04-08: Implemented Phases 1-3: Next.js app, Prisma multi-DB, encrypted config system, data layer with unified normalizer.
+- 2026-04-08: Phase 4 review: split unified `date` into `paidDate` (nullable) + `createdAt`; GMO Gateway reference uses `tx.id` as primary for cross-system joining.

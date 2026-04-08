@@ -26,7 +26,8 @@ export type Gateway =
 export interface UnifiedTransaction {
   id: string;
   source: TransactionSource;
-  date: Date;
+  paidDate: Date | null;
+  createdAt: Date;
   amount: number;
   currency: string;
   status: TransactionStatus;

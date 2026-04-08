@@ -27,7 +27,8 @@ export async function fetchMemoTransactions(
   return memos.map((memo: any): UnifiedTransaction => ({
     id: `memo-${memo.id}`,
     source: "memo",
-    date: memo.date,
+    paidDate: memo.date,
+    createdAt: memo.createdAt ?? memo.date,
     amount: memo.amount.toNumber(),
     currency: "THB",
     status: "paid",

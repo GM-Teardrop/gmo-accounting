@@ -379,11 +379,11 @@ model Memo {
 - [x] Create unified transaction normalizer (`lib/db/unified.ts`)
 - [x] Build aggregation functions for summary data
 
-### Phase 4: Review & Adjust Report Columns/Formulas ← STOP HERE FOR USER REVIEW
-- [ ] Present unified transaction columns and mapping from each source DB
-- [ ] Present summary aggregation formulas (totals, breakdowns, calculations)
-- [ ] User reviews, adjusts column names, adds/removes fields, tweaks formulas
-- [ ] Update types and query functions based on feedback
+### Phase 4: Review & Adjust Report Columns/Formulas ✅
+- [x] Present unified transaction columns and mapping from each source DB
+- [x] Present summary aggregation formulas (totals, breakdowns, calculations)
+- [x] User reviews: split `date` into `paidDate` (nullable) + `createdAt`; GMO reference = `tx.id` (for cross-system joining)
+- [x] Update types and query functions based on feedback
 
 ### Phase 5: Memo System
 - [ ] Implement Memo CRUD API routes (app DB)

@@ -70,7 +70,8 @@ export async function fetchRetohubVendorTransactions(
     return {
       id: `rvnd-${tx.id}`,
       source: "retohub-vendor",
-      date: tx.createdAt ?? new Date(),
+      paidDate: null,
+      createdAt: tx.createdAt ?? new Date(),
       amount: tx.amount?.toNumber() ?? 0,
       currency: "THB",
       status: mapStatus(tx.status),

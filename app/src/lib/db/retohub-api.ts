@@ -79,7 +79,8 @@ export async function fetchRetohubApiTransactions(
     return {
       id: `rapi-${payment.id}`,
       source: "retohub-api",
-      date: payment.paidDate ?? payment.createdAt ?? new Date(),
+      paidDate: payment.paidDate ?? null,
+      createdAt: payment.createdAt ?? new Date(),
       amount: totalAmount,
       currency: "THB",
       status: mapStatus(payment.status),
