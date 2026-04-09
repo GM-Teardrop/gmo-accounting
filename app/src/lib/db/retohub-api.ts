@@ -72,6 +72,14 @@ export async function fetchRetohubApiTransactions(
         `SELECT payment_id, transaction_id FROM account_v2_paymentqrcode WHERE payment_id = ANY($1::int[])`,
         paymentIds
       );
+      if (process.env.NODE_ENV === "development") {
+        console.log("[retohub-api] QR query:", { paymentIdCount: paymentIds.length, qrRowCount: qrRows.length });
+        if (qrRows.length > 0) {
+          console.log("[retohub-api] QR sample row:", JSON.stringify(qrRows[0]));
+        } else if (paymentIds.length > 0) {
+          console.log("[retohub-api] QR: 0 rows for paymentIds sample:", paymentIds.slice(0, 5));
+        }
+      }
       qrMap = new Map(qrRows.map((r) => [r.payment_id, r.transaction_id]));
     } catch (e) {
       if (process.env.NODE_ENV === "development") {
