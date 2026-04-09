@@ -93,6 +93,7 @@ export async function fetchRetohubVendorTransactions(
   sql += ` ORDER BY pt.created_at DESC`;
 
   if (process.env.NODE_ENV === "development") {
+    console.log("[retohub-vendor] SQL:", sql.replace(/\s+/g, " ").trim());
     console.log("[retohub-vendor] params:", params);
   }
 
@@ -100,7 +101,23 @@ export async function fetchRetohubVendorTransactions(
   const rows: any[] = await client.$queryRawUnsafe(sql, ...params);
 
   if (process.env.NODE_ENV === "development") {
-    console.log(`[retohub-vendor] ${rows.length} rows`);
+    console.log(`\n=== [retohub-vendor] ${rows.length} rows ===`);
+    let debugTotal = 0;
+    for (const r of rows) {
+      const amt = Number(r.amount ?? 0);
+      debugTotal += amt;
+      console.log({
+        id: Number(r.id),
+        partner_tx_id: r.partner_tx_id,
+        status: r.status,
+        payment_method: r.payment_method,
+        vendor: r.vendor,
+        amount: amt,
+        reporting_date: r.reporting_date,
+        created_at: r.created_at,
+      });
+    }
+    console.log(`=== total: ${debugTotal}, count: ${rows.length} ===\n`);
   }
 
   return rows.map((tx): UnifiedTransaction => ({
