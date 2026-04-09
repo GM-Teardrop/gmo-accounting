@@ -1,3 +1,4 @@
+import { Prisma } from ".prisma/client/retohub-api";
 import { getRetohubApiClient } from "./clients";
 import type { UnifiedTransaction, TransactionFilter, DateRange } from "../types";
 
@@ -66,13 +67,11 @@ export async function fetchRetohubApiTransactions(
   let qrMap = new Map<number, string>();
   if (allPaymentIds.length > 0) {
     try {
-      // Use IN list instead of ANY($1::int[]) for compatibility
-      const placeholders = allPaymentIds.map((_: unknown, i: number) => `$${i + 1}`).join(",");
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const qrRows: any[] = await client.$queryRawUnsafe(
-        `SELECT payment_id, transaction_id FROM account_v2_paymentqrcode WHERE payment_id IN (${placeholders})`,
-        ...allPaymentIds
-      );
+      const qrRows: any[] = await client.$queryRaw`
+        SELECT payment_id, transaction_id FROM account_v2_paymentqrcode
+        WHERE payment_id IN (${Prisma.join(allPaymentIds)})
+      `;
       if (process.env.NODE_ENV === "development") {
         console.log("[retohub-api] QR query:", { paymentIdCount: allPaymentIds.length, qrRowCount: qrRows.length });
         if (qrRows.length > 0) {
