@@ -128,21 +128,32 @@ export async function fetchRetohubApiTransactions(
   });
 
   if (process.env.NODE_ENV === "development") {
-    console.log(`[retohub-api] ${results.length} results, qrMap size: ${qrMap.size}`);
+    console.log(`\n=== [retohub-api] Debug: ${results.length} results, qrMap size: ${qrMap.size} ===`);
+
+    console.log("\n--- account_v2_payment (first 5) ---");
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    for (const payment of (payments as any[]).slice(0, 10)) {
-      const qrTxId = qrMap.get(payment.id);
-      console.log("[retohub-api] row:", {
-        "account_v2_payment.id": payment.id,
-        "account_v2_payment.payment_display_id": payment.paymentDisplayId,
-        "account_v2_payment.payment_type": payment.paymentType,
-        "account_v2_payment.status": payment.status,
-        "account_v2_payment.paid_date": payment.paidDate,
-        "account_v2_payment.base_amount": payment.baseAmount?.toNumber(),
-        "qrMap.has(id)": qrMap.has(payment.id),
-        "account_v2_paymentqrcode.transaction_id": qrTxId ?? null,
+    for (const p of (payments as any[]).slice(0, 5)) {
+      console.log({ id: p.id, display_id: p.paymentDisplayId, type: p.paymentType, status: p.status });
+    }
+
+    console.log("\n--- account_v2_paymentqrcode (first 5 from qrMap) ---");
+    let qrCount = 0;
+    for (const [pid, txId] of qrMap) {
+      if (qrCount++ >= 5) break;
+      console.log({ payment_id: pid, transaction_id: txId });
+    }
+    if (qrMap.size === 0) console.log("(empty — 0 rows returned from query)");
+
+    console.log("\n--- joined result (first 5) ---");
+    for (const r of results.slice(0, 5)) {
+      console.log({
+        reto_id: r.reference,
+        gmo_payment_id: r.metadata?.qrTransactionId ?? null,
+        amount: r.amount,
+        status: r.status,
       });
     }
+    console.log("===\n");
   }
 
   return results;
