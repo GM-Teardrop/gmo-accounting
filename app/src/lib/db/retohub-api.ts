@@ -89,7 +89,7 @@ export async function fetchRetohubApiTransactions(
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return payments.map((payment: any): UnifiedTransaction => {
+  const results = payments.map((payment: any): UnifiedTransaction => {
     const totalBase = payment.baseAmount?.toNumber() ?? 0;
     const fee = payment.paymentFee?.toNumber() ?? 0;
     const discount = (payment.baseAmountDiscount?.toNumber() ?? 0) +
@@ -128,6 +128,22 @@ export async function fetchRetohubApiTransactions(
       },
     };
   });
+
+  if (process.env.NODE_ENV === "development") {
+    console.log(`[retohub-api] ${results.length} results, qrMap size: ${qrMap.size}`);
+    for (const row of results.slice(0, 10)) {
+      console.log("[retohub-api] row:", {
+        id: row.id,
+        reference: row.reference,
+        paymentId: row.metadata?.qrTransactionId ?? null,
+        amount: row.amount,
+        status: row.status,
+        paidDate: row.paidDate,
+      });
+    }
+  }
+
+  return results;
 }
 
 export async function fetchRetohubApiSummary(dateRange?: DateRange) {
