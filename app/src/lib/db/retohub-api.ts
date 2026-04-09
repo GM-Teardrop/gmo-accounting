@@ -84,24 +84,36 @@ export async function fetchRetohubApiTransactions(
   sql += ` ORDER BY p.paid_date DESC NULLS LAST`;
 
   if (process.env.NODE_ENV === "development") {
-    console.log("[retohub-api] query params:", params);
+    console.log("[retohub-api] SQL:", sql.replace(/\s+/g, " ").trim());
+    console.log("[retohub-api] params:", params);
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const rows: any[] = await client.$queryRawUnsafe(sql, ...params);
 
   if (process.env.NODE_ENV === "development") {
-    console.log(`[retohub-api] ${rows.length} rows`);
-    for (const r of rows.slice(0, 5)) {
-      console.log("[retohub-api] row:", {
+    console.log(`\n=== [retohub-api] ${rows.length} rows ===`);
+    let debugTotal = 0;
+    for (const r of rows) {
+      const base = Number(r.base_amount ?? 0);
+      const fee = Number(r.payment_fee ?? 0);
+      const disc = Number(r.base_amount_discount ?? 0) + Number(r.payment_fee_discount ?? 0);
+      const amt = base + fee - disc;
+      debugTotal += amt;
+      console.log({
         id: Number(r.id),
         display_id: r.payment_display_id,
-        gmo_tx_id: r.gmo_transaction_id,
-        status: r.status,
+        paid_date: r.paid_date,
         reporting_date: r.reporting_date,
-        item_types: r.item_types,
+        status: r.status,
+        base: base,
+        fee: fee,
+        disc: disc,
+        total: amt,
+        gmo_tx: r.gmo_transaction_id ?? null,
       });
     }
+    console.log(`=== total: ${debugTotal}, count: ${rows.length} ===\n`);
   }
 
   return rows.map((r): UnifiedTransaction => {
