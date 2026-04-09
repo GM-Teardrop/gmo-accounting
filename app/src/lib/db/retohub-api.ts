@@ -61,23 +61,24 @@ export async function fetchRetohubApiTransactions(
     orderBy: { createdAt: "desc" },
   });
 
-  // Fetch QR code transaction IDs (GMO Payment Gateway IDs) separately
-  // Can't use Prisma include due to schema mismatch on PaymentQRCode.id
-  const paymentIds = payments.map((p: { id: number }) => p.id);
+  // Fetch GMO Payment Gateway IDs from account_v2_paymentqrcode
+  // Only QR code payments have entries in this table
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const qrPaymentIds = (payments as any[])
+    .filter((p) => ["qrcode", "qr_code"].includes(p.paymentType?.toLowerCase() ?? ""))
+    .map((p) => p.id);
   let qrMap = new Map<number, string>();
-  if (paymentIds.length > 0) {
+  if (qrPaymentIds.length > 0) {
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const qrRows: any[] = await client.$queryRawUnsafe(
         `SELECT payment_id, transaction_id FROM account_v2_paymentqrcode WHERE payment_id = ANY($1::int[])`,
-        paymentIds
+        qrPaymentIds
       );
       if (process.env.NODE_ENV === "development") {
-        console.log("[retohub-api] QR query:", { paymentIdCount: paymentIds.length, qrRowCount: qrRows.length });
+        console.log("[retohub-api] QR query:", { qrPaymentIdCount: qrPaymentIds.length, qrRowCount: qrRows.length });
         if (qrRows.length > 0) {
-          console.log("[retohub-api] QR sample row:", JSON.stringify(qrRows[0]));
-        } else if (paymentIds.length > 0) {
-          console.log("[retohub-api] QR: 0 rows for paymentIds sample:", paymentIds.slice(0, 5));
+          console.log("[retohub-api] QR sample:", JSON.stringify(qrRows.slice(0, 3)));
         }
       }
       qrMap = new Map(qrRows.map((r) => [Number(r.payment_id), String(r.transaction_id)]));
