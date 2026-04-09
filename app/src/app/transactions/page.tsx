@@ -270,10 +270,10 @@ export default function TransactionsPage() {
                         ? new Date(tx.metadata.reportingDate as string).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" })
                         : getReportDate(tx.paidDate, timeMode)}
                     </td>
-                    <td className="px-4 py-3 text-gray-300 max-w-48 truncate" title={tx.description ?? ""}>
+                    <td className="px-4 py-3 text-gray-300">
                       {tx.description ?? "—"}
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs text-gray-300 max-w-40 truncate" title={tx.reference}>
+                    <td className="px-4 py-3 font-mono text-xs text-gray-300">
                       {tx.reference}
                     </td>
                     <td className="px-4 py-3 text-gray-300 text-xs">{formatDateForMode(tx.paidDate, timeMode, true)}</td>

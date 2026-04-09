@@ -243,7 +243,7 @@ export default function RetohubApiPage() {
                 filteredData.map((tx) => (
                   <tr key={tx.id} className="border-b border-gray-800/50 hover:bg-gray-800/30">
                     <td className="px-4 py-3 font-mono text-xs text-gray-300">{tx.reference}</td>
-                    <td className="px-4 py-3 font-mono text-xs text-gray-400 max-w-32 truncate" title={(tx.metadata?.qrTransactionId as string) ?? ""}>
+                    <td className="px-4 py-3 font-mono text-xs text-gray-400">
                       {(tx.metadata?.qrTransactionId as string) ?? "—"}
                     </td>
                     <td className="px-4 py-3 text-gray-300 text-xs">{formatDateForMode(tx.paidDate, timeMode, true)}</td>
@@ -262,7 +262,7 @@ export default function RetohubApiPage() {
                     </td>
                     <td className="px-4 py-3 text-gray-400">{tx.gateway}</td>
                     <td className="px-4 py-3 text-gray-400">{tx.paymentMethod}</td>
-                    <td className="px-4 py-3 text-gray-500 max-w-48 truncate" title={tx.description ?? ""}>
+                    <td className="px-4 py-3 text-gray-500">
                       {tx.description ?? "—"}
                     </td>
                   </tr>
