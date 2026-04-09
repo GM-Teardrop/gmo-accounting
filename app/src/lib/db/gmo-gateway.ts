@@ -43,11 +43,21 @@ export async function fetchGmoGatewayTransactions(
 ): Promise<UnifiedTransaction[]> {
   const client = getGmoGatewayClient();
 
+  // Reporting date expression per time mode:
+  // utc:       DATE(paid_at)                              — group by UTC date
+  // local:     DATE(paid_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok')  — group by UTC+7 date
+  // localbank: DATE((paid_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok') + INTERVAL '60 minutes') — 23:00+ = next day
+  const mode = filter?.timeMode ?? "localbank";
+  const reportDateExpr =
+    mode === "utc"   ? `DATE(t.paid_at)` :
+    mode === "local" ? `DATE(t.paid_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok')` :
+                       `DATE((t.paid_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok') + INTERVAL '60 minutes')`;
+
   let sql = `
     SELECT t.id, t.payment_type, t.payment_method, t.payment_gateway,
            t.status::text as status, t.payment_token, t.reference1, t.reference2, t.reference3,
            t.paid_at, t.created_at,
-           DATE((t.paid_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok') + INTERVAL '60 minutes') AS reporting_date,
+           ${reportDateExpr} AS reporting_date,
            i.invoice_number, i.amount, i.total_amount,
            m.name as merchant_name
     FROM "Transactions" t
@@ -59,14 +69,8 @@ export async function fetchGmoGatewayTransactions(
   let paramIndex = 1;
 
   if (filter?.dateRange) {
-    if (filter.timeMode === "localbank") {
-      // Filter by banking day reporting_date (date only)
-      sql += ` AND DATE((t.paid_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok') + INTERVAL '60 minutes') >= $${paramIndex}::date AND DATE((t.paid_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok') + INTERVAL '60 minutes') <= $${paramIndex + 1}::date`;
-      params.push(filter.dateRange.from, filter.dateRange.to);
-    } else {
-      sql += ` AND t.paid_at >= $${paramIndex} AND t.paid_at <= $${paramIndex + 1}`;
-      params.push(filter.dateRange.from, filter.dateRange.to);
-    }
+    sql += ` AND ${reportDateExpr} >= $${paramIndex}::date AND ${reportDateExpr} <= $${paramIndex + 1}::date`;
+    params.push(filter.dateRange.from, filter.dateRange.to);
     paramIndex += 2;
   }
   if (filter?.status?.length) {
@@ -133,6 +137,12 @@ export async function fetchGmoGatewayTransactions(
 export async function fetchGmoGatewaySummary(dateRange?: DateRange, timeMode?: TimeMode) {
   const client = getGmoGatewayClient();
 
+  const mode = timeMode ?? "localbank";
+  const reportDateExpr =
+    mode === "utc"   ? `DATE(t.paid_at)` :
+    mode === "local" ? `DATE(t.paid_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok')` :
+                       `DATE((t.paid_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok') + INTERVAL '60 minutes')`;
+
   let sql = `
     SELECT t.id, t.status::text as status, t.payment_method, t.payment_gateway,
            i.amount, i.total_amount
@@ -143,11 +153,7 @@ export async function fetchGmoGatewaySummary(dateRange?: DateRange, timeMode?: T
   const params: unknown[] = [];
 
   if (dateRange) {
-    if (timeMode === "localbank") {
-      sql += ` AND DATE((t.paid_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok') + INTERVAL '60 minutes') >= $1::date AND DATE((t.paid_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok') + INTERVAL '60 minutes') <= $2::date`;
-    } else {
-      sql += ` AND t.paid_at >= $1 AND t.paid_at <= $2`;
-    }
+    sql += ` AND ${reportDateExpr} >= $1::date AND ${reportDateExpr} <= $2::date`;
     params.push(dateRange.from, dateRange.to);
   }
 
