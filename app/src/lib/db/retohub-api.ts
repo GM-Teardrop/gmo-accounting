@@ -73,8 +73,10 @@ export async function fetchRetohubApiTransactions(
         paymentIds
       );
       qrMap = new Map(qrRows.map((r) => [r.payment_id, r.transaction_id]));
-    } catch {
-      // table might not be accessible
+    } catch (e) {
+      if (process.env.NODE_ENV === "development") {
+        console.error("[retohub-api] QR code query failed:", e instanceof Error ? e.message : e);
+      }
     }
   }
 
