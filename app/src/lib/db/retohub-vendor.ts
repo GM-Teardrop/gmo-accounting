@@ -1,3 +1,4 @@
+import { writeFileSync } from "fs";
 import { getRetohubVendorClient } from "./clients";
 import type { UnifiedTransaction, TransactionFilter, DateRange } from "../types";
 
@@ -47,12 +48,12 @@ export async function fetchRetohubVendorTransactions(
 ): Promise<UnifiedTransaction[]> {
   const client = getRetohubVendorClient();
 
-  // timestamptz — single AT TIME ZONE conversion (same as retohub-api)
+  // timestamp without time zone, stored in UTC — double AT TIME ZONE conversion (same as gmo-gateway)
   const mode = filter?.timeMode ?? "localbank";
   const reportDateExpr =
-    mode === "utc"   ? `DATE(pt.created_at AT TIME ZONE 'UTC')` :
-    mode === "local" ? `DATE(pt.created_at AT TIME ZONE 'Asia/Bangkok')` :
-                       `DATE((pt.created_at AT TIME ZONE 'Asia/Bangkok') + INTERVAL '60 minutes')`;
+    mode === "utc"   ? `DATE(pt.created_at)` :
+    mode === "local" ? `DATE(pt.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok')` :
+                       `DATE((pt.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok') + INTERVAL '60 minutes')`;
 
   let sql = `
     SELECT pt.id, pt.partner_id, pt.product_id, pt.partner_tx_id,
@@ -93,7 +94,9 @@ export async function fetchRetohubVendorTransactions(
   sql += ` ORDER BY pt.created_at DESC`;
 
   if (process.env.NODE_ENV === "development") {
-    console.log("[retohub-vendor] SQL:", sql.replace(/\s+/g, " ").trim());
+    const logLines: string[] = [];
+    logLines.push(`SQL: ${sql.replace(/\s+/g, " ").trim()}`);
+    logLines.push(`params: ${JSON.stringify(params)}`);
     console.log("[retohub-vendor] params:", params);
   }
 
@@ -101,12 +104,16 @@ export async function fetchRetohubVendorTransactions(
   const rows: any[] = await client.$queryRawUnsafe(sql, ...params);
 
   if (process.env.NODE_ENV === "development") {
-    console.log(`\n=== [retohub-vendor] ${rows.length} rows ===`);
+    const logLines: string[] = [];
+    logLines.push(`=== [retohub-vendor] ${rows.length} rows ===`);
+    logLines.push(`SQL: ${sql.replace(/\s+/g, " ").trim()}`);
+    logLines.push(`params: ${JSON.stringify(params)}`);
+    logLines.push("");
     let debugTotal = 0;
     for (const r of rows) {
       const amt = Number(r.amount ?? 0);
       debugTotal += amt;
-      console.log({
+      logLines.push(JSON.stringify({
         id: Number(r.id),
         partner_tx_id: r.partner_tx_id,
         status: r.status,
@@ -115,9 +122,14 @@ export async function fetchRetohubVendorTransactions(
         amount: amt,
         reporting_date: r.reporting_date,
         created_at: r.created_at,
-      });
+      }));
     }
-    console.log(`=== total: ${debugTotal}, count: ${rows.length} ===\n`);
+    logLines.push("");
+    logLines.push(`=== total: ${debugTotal}, count: ${rows.length} ===`);
+    try {
+      writeFileSync("debug-retohub-vendor.log", logLines.join("\n"), "utf-8");
+      console.log(`[retohub-vendor] wrote debug-retohub-vendor.log (${rows.length} rows, total: ${debugTotal})`);
+    } catch { /* ignore */ }
   }
 
   return rows.map((tx): UnifiedTransaction => ({
