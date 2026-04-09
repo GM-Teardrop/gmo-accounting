@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { useConfigCheck } from "@/lib/hooks/useConfigCheck";
 import { Search, ChevronLeft, ChevronRight } from "lucide-react";
 import { DateRangePicker, getDefaultRange } from "../date-range-picker";
-import { formatDateForMode, type TimeMode } from "@/lib/date-utils";
+import { formatDateForMode, getReportDate, type TimeMode } from "@/lib/date-utils";
 
 interface Transaction {
   id: string;
@@ -209,6 +209,7 @@ export default function RetohubApiPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-gray-800 text-gray-400 text-left">
+                <th className="px-4 py-3 font-medium">Report Date</th>
                 <th className="px-4 py-3 font-medium">Reto Payment Id</th>
                 <th className="px-4 py-3 font-medium">Payment Id</th>
                 <th className="px-4 py-3 font-medium">Paid Date</th>
@@ -226,7 +227,7 @@ export default function RetohubApiPage() {
               {loading ? (
                 Array.from({ length: 10 }).map((_, i) => (
                   <tr key={i} className="border-b border-gray-800/50">
-                    {Array.from({ length: 11 }).map((_, j) => (
+                    {Array.from({ length: 12 }).map((_, j) => (
                       <td key={j} className="px-4 py-3">
                         <div className="h-4 bg-gray-800 rounded animate-pulse" />
                       </td>
@@ -235,13 +236,18 @@ export default function RetohubApiPage() {
                 ))
               ) : filteredData.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="px-4 py-8 text-center text-gray-500">
+                  <td colSpan={12} className="px-4 py-8 text-center text-gray-500">
                     No payments found
                   </td>
                 </tr>
               ) : (
                 filteredData.map((tx) => (
                   <tr key={tx.id} className="border-b border-gray-800/50 hover:bg-gray-800/30">
+                    <td className="px-4 py-3 text-gray-200 font-medium">
+                      {tx.metadata?.reportingDate
+                        ? new Date(tx.metadata.reportingDate as string).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" })
+                        : getReportDate(tx.paidDate, timeMode)}
+                    </td>
                     <td className="px-4 py-3 font-mono text-xs text-gray-300">{tx.reference}</td>
                     <td className="px-4 py-3 font-mono text-xs text-gray-400">
                       {(tx.metadata?.qrTransactionId as string) ?? "—"}
