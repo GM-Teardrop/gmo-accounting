@@ -25,15 +25,22 @@ export async function GET(request: NextRequest) {
     const search = searchParams.get("search");
     if (search) filter.search = search;
 
-    const transactions = await fetchRetohubVendorTransactions(filter);
+    let transactions = await fetchRetohubVendorTransactions(filter);
+
+    // Server-side vendor and method filters (so totals reflect all pages)
+    const vendor = searchParams.getAll("vendor");
+    if (vendor.length) transactions = transactions.filter((tx) => vendor.includes(tx.gateway));
+
+    const method = searchParams.getAll("method");
+    if (method.length) transactions = transactions.filter((tx) => method.includes(tx.paymentMethod));
+
+    const totalAmount = transactions.reduce((sum, tx) => sum + tx.amount, 0);
 
     // Pagination
     const page = parseInt(searchParams.get("page") ?? "1", 10);
     const limit = parseInt(searchParams.get("limit") ?? "50", 10);
     const start = (page - 1) * limit;
     const paginated = transactions.slice(start, start + limit);
-
-    const totalAmount = transactions.reduce((sum, tx) => sum + tx.amount, 0);
 
     return NextResponse.json({
       data: paginated,

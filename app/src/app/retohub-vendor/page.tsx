@@ -86,6 +86,8 @@ export default function RetohubVendorPage() {
     params.set("mode", timeMode);
     if (search) params.set("search", search);
     statusFilter.forEach((s) => params.append("status", s));
+    vendorFilter.forEach((v) => params.append("vendor", v));
+    methodFilter.forEach((m) => params.append("method", m));
 
     fetch(`/api/retohub-vendor?${params}`)
       .then((r) => r.json())
@@ -106,7 +108,7 @@ export default function RetohubVendorPage() {
       })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
-  }, [page, limit, search, statusFilter, dateFrom, dateTo, timeMode]);
+  }, [page, limit, search, statusFilter, vendorFilter, methodFilter, dateFrom, dateTo, timeMode]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
@@ -115,19 +117,14 @@ export default function RetohubVendorPage() {
     setPage(1);
   }
 
-  let filteredData = data;
-  if (vendorFilter.length) filteredData = filteredData.filter((tx) => vendorFilter.includes(tx.gateway));
-  if (methodFilter.length) filteredData = filteredData.filter((tx) => methodFilter.includes(tx.paymentMethod));
-
-  const filteredTotal = filteredData.length;
-  const filteredAmount = filteredData.reduce((sum, tx) => sum + tx.amount, 0);
+  // Vendor/method filters are server-side now — data is already filtered
 
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div className="flex items-center gap-4">
           <h1 className="text-2xl font-bold">Retohub Vendor</h1>
-          <span className="text-sm text-gray-500">{filteredTotal.toLocaleString()} total</span>
+          <span className="text-sm text-gray-500">{total.toLocaleString()} total</span>
         </div>
         <DateRangePicker onRangeChange={handleRangeChange} />
       </div>
@@ -145,7 +142,7 @@ export default function RetohubVendorPage() {
           {loading ? (
             <div className="h-5 w-28 bg-gray-800 rounded animate-pulse" />
           ) : (
-            <span className="text-lg font-bold text-gray-100">{formatAmount(filteredAmount)} <span className="text-xs text-gray-500">THB</span></span>
+            <span className="text-lg font-bold text-gray-100">{formatAmount(totalAmount)} <span className="text-xs text-gray-500">THB</span></span>
           )}
         </div>
         <div className="bg-gray-900 border border-gray-800 rounded-lg px-4 py-2.5 flex items-baseline gap-2">
@@ -153,7 +150,7 @@ export default function RetohubVendorPage() {
           {loading ? (
             <div className="h-5 w-12 bg-gray-800 rounded animate-pulse" />
           ) : (
-            <span className="text-lg font-bold text-gray-100">{filteredTotal.toLocaleString()}</span>
+            <span className="text-lg font-bold text-gray-100">{total.toLocaleString()}</span>
           )}
         </div>
       </div>
@@ -254,14 +251,14 @@ export default function RetohubVendorPage() {
                     ))}
                   </tr>
                 ))
-              ) : filteredData.length === 0 ? (
+              ) : data.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-4 py-8 text-center text-gray-500">
                     No payments found
                   </td>
                 </tr>
               ) : (
-                filteredData.map((tx) => (
+                data.map((tx) => (
                   <tr key={tx.id} className="border-b border-gray-800/50 hover:bg-gray-800/30">
                     <td className="px-4 py-3 text-gray-200 font-medium">
                       {tx.metadata?.reportingDate
