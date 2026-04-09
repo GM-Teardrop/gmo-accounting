@@ -59,6 +59,8 @@ export default function RetohubVendorPage() {
   const [statusFilter, setStatusFilter] = useState<string[]>(["paid"]);
   const [vendorFilter, setVendorFilter] = useState<string[]>([]);
   const [availableVendors, setAvailableVendors] = useState<string[]>([]);
+  const [methodFilter, setMethodFilter] = useState<string[]>([]);
+  const [availableMethods, setAvailableMethods] = useState<string[]>([]);
   const [limit] = useState(50);
 
   // Date range + time mode
@@ -98,6 +100,8 @@ export default function RetohubVendorPage() {
           setError(null);
           const vendors = [...new Set(res.data.map((tx) => tx.gateway).filter(Boolean))].sort();
           setAvailableVendors((prev) => [...new Set([...prev, ...vendors])].sort());
+          const methods = [...new Set(res.data.map((tx) => tx.paymentMethod).filter(Boolean))].sort();
+          setAvailableMethods((prev) => [...new Set([...prev, ...methods])].sort());
         }
       })
       .catch((e) => setError(e.message))
@@ -111,9 +115,9 @@ export default function RetohubVendorPage() {
     setPage(1);
   }
 
-  const filteredData = vendorFilter.length
-    ? data.filter((tx) => vendorFilter.includes(tx.gateway))
-    : data;
+  let filteredData = data;
+  if (vendorFilter.length) filteredData = filteredData.filter((tx) => vendorFilter.includes(tx.gateway));
+  if (methodFilter.length) filteredData = filteredData.filter((tx) => methodFilter.includes(tx.paymentMethod));
 
   return (
     <div>
@@ -178,6 +182,25 @@ export default function RetohubVendorPage() {
                 }`}
               >
                 {v}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {availableMethods.length > 0 && (
+          <div className="flex gap-1">
+            <span className="text-xs text-gray-500 self-center mr-1">Method:</span>
+            {availableMethods.map((m) => (
+              <button
+                key={m}
+                onClick={() => toggleFilter(methodFilter, m, setMethodFilter)}
+                className={`px-2.5 py-1 rounded text-xs transition-colors ${
+                  methodFilter.includes(m)
+                    ? "bg-blue-600 text-white"
+                    : "bg-gray-800 text-gray-400 hover:text-gray-200"
+                }`}
+              >
+                {m}
               </button>
             ))}
           </div>
