@@ -123,7 +123,7 @@ export default function TransactionsPage() {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div className="flex items-center gap-4">
-          <h1 className="text-2xl font-bold">Transactions</h1>
+          <h1 className="text-2xl font-bold">Payments</h1>
           <span className="text-sm text-gray-500">{total.toLocaleString()} total</span>
         </div>
         <DateRangePicker onRangeChange={handleRangeChange} />
@@ -157,7 +157,7 @@ export default function TransactionsPage() {
           )}
         </div>
         <div className="bg-gray-900 border border-gray-800 rounded-lg px-4 py-2.5 flex items-baseline gap-2">
-          <span className="text-xs text-gray-500">Transactions</span>
+          <span className="text-xs text-gray-500">Payments</span>
           {loading ? (
             <div className="h-5 w-12 bg-gray-800 rounded animate-pulse" />
           ) : (
@@ -178,23 +178,6 @@ export default function TransactionsPage() {
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             className="bg-gray-900 border border-gray-700 rounded-lg pl-9 pr-3 py-1.5 text-sm text-gray-200 placeholder-gray-600 focus:outline-none focus:border-blue-600 w-64"
           />
-        </div>
-
-        {/* Source filters */}
-        <div className="flex gap-1">
-          {["gmo-gateway", "retohub-api", "retohub-vendor"].map((s) => (
-            <button
-              key={s}
-              onClick={() => toggleFilter(sourceFilter, s, setSourceFilter)}
-              className={`px-2.5 py-1 rounded text-xs transition-colors ${
-                sourceFilter.includes(s)
-                  ? "bg-blue-600 text-white"
-                  : "bg-gray-800 text-gray-400 hover:text-gray-200"
-              }`}
-            >
-              {s}
-            </button>
-          ))}
         </div>
 
         {/* Status filters */}
@@ -222,7 +205,7 @@ export default function TransactionsPage() {
             <thead>
               <tr className="border-b border-gray-800 text-gray-400 text-left">
                 <th className="px-4 py-3 font-medium">Report Date</th>
-                <th className="px-4 py-3 font-medium">Source</th>
+                <th className="px-4 py-3 font-medium">Service</th>
                 <th className="px-4 py-3 font-medium">Reference</th>
                 <th className="px-4 py-3 font-medium">Paid Date</th>
                 <th className="px-4 py-3 font-medium">Created</th>
@@ -230,14 +213,13 @@ export default function TransactionsPage() {
                 <th className="px-4 py-3 font-medium">Status</th>
                 <th className="px-4 py-3 font-medium">Gateway</th>
                 <th className="px-4 py-3 font-medium">Method</th>
-                <th className="px-4 py-3 font-medium">Description</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 Array.from({ length: 10 }).map((_, i) => (
                   <tr key={i} className="border-b border-gray-800/50">
-                    {Array.from({ length: 10 }).map((_, j) => (
+                    {Array.from({ length: 9 }).map((_, j) => (
                       <td key={j} className="px-4 py-3">
                         <div className="h-4 bg-gray-800 rounded animate-pulse" />
                       </td>
@@ -246,7 +228,7 @@ export default function TransactionsPage() {
                 ))
               ) : data.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="px-4 py-8 text-center text-gray-500">
+                  <td colSpan={9} className="px-4 py-8 text-center text-gray-500">
                     No transactions found
                   </td>
                 </tr>
@@ -258,10 +240,8 @@ export default function TransactionsPage() {
                         ? new Date(tx.metadata.reportingDate as string).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" })
                         : getReportDate(tx.paidDate, timeMode)}
                     </td>
-                    <td className="px-4 py-3">
-                      <span className={`px-2 py-0.5 rounded text-xs ${SOURCE_COLORS[tx.source] ?? "bg-gray-700 text-gray-300"}`}>
-                        {tx.source}
-                      </span>
+                    <td className="px-4 py-3 text-gray-300 max-w-48 truncate" title={tx.description ?? ""}>
+                      {tx.description ?? "—"}
                     </td>
                     <td className="px-4 py-3 font-mono text-xs text-gray-300 max-w-40 truncate" title={tx.reference}>
                       {tx.reference}
@@ -276,9 +256,6 @@ export default function TransactionsPage() {
                     </td>
                     <td className="px-4 py-3 text-gray-400">{tx.gateway}</td>
                     <td className="px-4 py-3 text-gray-400">{tx.paymentMethod}</td>
-                    <td className="px-4 py-3 text-gray-500 max-w-48 truncate" title={tx.description ?? ""}>
-                      {tx.description ?? "—"}
-                    </td>
                   </tr>
                 ))
               )}

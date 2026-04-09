@@ -6,7 +6,7 @@ import { LayoutDashboard, List, Settings } from "lucide-react";
 
 const links = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/transactions", label: "Transactions", icon: List },
+  { href: "/transactions", label: "Payments", icon: List },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
