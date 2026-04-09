@@ -67,17 +67,33 @@ export async function fetchRetohubApiTransactions(
   let qrMap = new Map<number, string>();
   if (allPaymentIds.length > 0) {
     try {
+      // First: verify the table is accessible and has data
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const qrRows: any[] = await client.$queryRaw`
-        SELECT payment_id, transaction_id FROM account_v2_paymentqrcode
-        WHERE payment_id IN (${Prisma.join(allPaymentIds)})
-      `;
+      const testRow: any[] = await client.$queryRawUnsafe(
+        `SELECT * FROM account_v2_paymentqrcode LIMIT 1`
+      );
       if (process.env.NODE_ENV === "development") {
-        console.log("[retohub-api] QR query:", { paymentIdCount: allPaymentIds.length, qrRowCount: qrRows.length });
+        console.log("[retohub-api] QR table test:", testRow.length > 0 ? `columns: ${Object.keys(testRow[0]).join(", ")}` : "empty table");
+        if (testRow.length > 0) console.log("[retohub-api] QR test row:", JSON.stringify(testRow[0], (_, v) => typeof v === "bigint" ? Number(v) : v));
+      }
+
+      // Build query with explicit ID list in SQL string (no parameter binding issues)
+      const idList = allPaymentIds.slice(0, 100).join(",");
+      const sql = `SELECT payment_id, transaction_id FROM account_v2_paymentqrcode WHERE payment_id IN (${idList})`;
+      if (process.env.NODE_ENV === "development") {
+        console.log("[retohub-api] QR query SQL:", sql.slice(0, 200));
+      }
+
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const qrRows: any[] = await client.$queryRawUnsafe(sql);
+
+      if (process.env.NODE_ENV === "development") {
+        console.log("[retohub-api] QR result:", { ids: allPaymentIds.slice(0, 5), qrRowCount: qrRows.length });
         if (qrRows.length > 0) {
-          console.log("[retohub-api] QR sample:", JSON.stringify(qrRows.slice(0, 3)));
+          console.log("[retohub-api] QR first row:", JSON.stringify(qrRows[0], (_, v) => typeof v === "bigint" ? Number(v) : v));
         }
       }
+
       qrMap = new Map(qrRows.map((r) => [Number(r.payment_id), String(r.transaction_id)]));
     } catch (e) {
       if (process.env.NODE_ENV === "development") {
