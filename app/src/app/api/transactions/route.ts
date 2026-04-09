@@ -29,6 +29,9 @@ export async function GET(request: NextRequest) {
     const method = searchParams.getAll("method");
     if (method.length) filter.paymentMethod = method as PaymentMethod[];
 
+    const service = searchParams.getAll("service");
+    if (service.length) filter.service = service;
+
     const search = searchParams.get("search");
     if (search) filter.search = search;
 

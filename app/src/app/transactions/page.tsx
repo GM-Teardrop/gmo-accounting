@@ -67,6 +67,8 @@ export default function TransactionsPage() {
   const [search, setSearch] = useState("");
   const [sourceFilter, setSourceFilter] = useState<string[]>(["gmo-gateway"]);
   const [statusFilter, setStatusFilter] = useState<string[]>(["paid"]);
+  const [serviceFilter, setServiceFilter] = useState<string[]>([]);
+  const [availableServices, setAvailableServices] = useState<string[]>([]);
   const [limit] = useState(50);
 
   // Date range (UTC ISO strings) + time mode for display
@@ -93,6 +95,7 @@ export default function TransactionsPage() {
     if (search) params.set("search", search);
     sourceFilter.forEach((s) => params.append("source", s));
     statusFilter.forEach((s) => params.append("status", s));
+    serviceFilter.forEach((s) => params.append("service", s));
 
     fetch(`/api/transactions?${params}`)
       .then((r) => r.json())
@@ -106,11 +109,17 @@ export default function TransactionsPage() {
           setTotalPages(res.totalPages);
           setError(null);
           setSourceErrors(res.errors ?? []);
+          // Extract unique services for filter buttons
+          const services = [...new Set(res.data.map((tx: Transaction) => tx.description).filter(Boolean))] as string[];
+          setAvailableServices((prev) => {
+            const merged = [...new Set([...prev, ...services])].sort();
+            return merged;
+          });
         }
       })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
-  }, [page, limit, search, sourceFilter, statusFilter, dateFrom, dateTo]);
+  }, [page, limit, search, sourceFilter, statusFilter, serviceFilter, dateFrom, dateTo, timeMode]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
@@ -180,8 +189,29 @@ export default function TransactionsPage() {
           />
         </div>
 
+        {/* Service filters */}
+        {availableServices.length > 0 && (
+          <div className="flex gap-1">
+            <span className="text-xs text-gray-500 self-center mr-1">Service:</span>
+            {availableServices.map((s) => (
+              <button
+                key={s}
+                onClick={() => toggleFilter(serviceFilter, s, setServiceFilter)}
+                className={`px-2.5 py-1 rounded text-xs transition-colors ${
+                  serviceFilter.includes(s)
+                    ? "bg-blue-600 text-white"
+                    : "bg-gray-800 text-gray-400 hover:text-gray-200"
+                }`}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* Status filters */}
         <div className="flex gap-1">
+          <span className="text-xs text-gray-500 self-center mr-1">Status:</span>
           {["paid", "pending", "failed", "canceled"].map((s) => (
             <button
               key={s}
@@ -206,7 +236,7 @@ export default function TransactionsPage() {
               <tr className="border-b border-gray-800 text-gray-400 text-left">
                 <th className="px-4 py-3 font-medium">Report Date</th>
                 <th className="px-4 py-3 font-medium">Service</th>
-                <th className="px-4 py-3 font-medium">Reference</th>
+                <th className="px-4 py-3 font-medium">Payment Id</th>
                 <th className="px-4 py-3 font-medium">Paid Date</th>
                 <th className="px-4 py-3 font-medium">Created</th>
                 <th className="px-4 py-3 font-medium text-right">Amount</th>

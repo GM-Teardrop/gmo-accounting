@@ -74,6 +74,11 @@ export async function fetchGmoGatewayTransactions(
     params.push(filter.status.map((s) => s.toUpperCase()));
     paramIndex++;
   }
+  if (filter?.service?.length) {
+    sql += ` AND m.name = ANY($${paramIndex}::text[])`;
+    params.push(filter.service);
+    paramIndex++;
+  }
   if (filter?.search) {
     sql += ` AND (t.id::text ILIKE $${paramIndex} OR t.reference1 ILIKE $${paramIndex} OR t.reference2 ILIKE $${paramIndex} OR i.invoice_number ILIKE $${paramIndex})`;
     params.push(`%${filter.search}%`);

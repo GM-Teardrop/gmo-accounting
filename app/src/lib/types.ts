@@ -62,5 +62,6 @@ export interface TransactionFilter {
   status?: TransactionStatus[];
   gateway?: Gateway[];
   paymentMethod?: PaymentMethod[];
+  service?: string[];
   search?: string;
 }
