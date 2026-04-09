@@ -119,12 +119,15 @@ export default function RetohubVendorPage() {
   if (vendorFilter.length) filteredData = filteredData.filter((tx) => vendorFilter.includes(tx.gateway));
   if (methodFilter.length) filteredData = filteredData.filter((tx) => methodFilter.includes(tx.paymentMethod));
 
+  const filteredTotal = filteredData.length;
+  const filteredAmount = filteredData.reduce((sum, tx) => sum + tx.amount, 0);
+
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div className="flex items-center gap-4">
           <h1 className="text-2xl font-bold">Retohub Vendor</h1>
-          <span className="text-sm text-gray-500">{total.toLocaleString()} total</span>
+          <span className="text-sm text-gray-500">{filteredTotal.toLocaleString()} total</span>
         </div>
         <DateRangePicker onRangeChange={handleRangeChange} />
       </div>
@@ -142,7 +145,7 @@ export default function RetohubVendorPage() {
           {loading ? (
             <div className="h-5 w-28 bg-gray-800 rounded animate-pulse" />
           ) : (
-            <span className="text-lg font-bold text-gray-100">{formatAmount(totalAmount)} <span className="text-xs text-gray-500">THB</span></span>
+            <span className="text-lg font-bold text-gray-100">{formatAmount(filteredAmount)} <span className="text-xs text-gray-500">THB</span></span>
           )}
         </div>
         <div className="bg-gray-900 border border-gray-800 rounded-lg px-4 py-2.5 flex items-baseline gap-2">
@@ -150,7 +153,7 @@ export default function RetohubVendorPage() {
           {loading ? (
             <div className="h-5 w-12 bg-gray-800 rounded animate-pulse" />
           ) : (
-            <span className="text-lg font-bold text-gray-100">{total.toLocaleString()}</span>
+            <span className="text-lg font-bold text-gray-100">{filteredTotal.toLocaleString()}</span>
           )}
         </div>
       </div>
