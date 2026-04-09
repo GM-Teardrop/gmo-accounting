@@ -40,11 +40,13 @@ export async function fetchRetohubApiTransactions(
 ): Promise<UnifiedTransaction[]> {
   const client = getRetohubApiClient();
 
+  // retohub-api uses timestamptz (Django default) — single AT TIME ZONE conversion
+  // (gmo-gateway uses timestamp without tz, so it needs double conversion)
   const mode = filter?.timeMode ?? "localbank";
   const reportDateExpr =
-    mode === "utc"   ? `DATE(p.paid_date)` :
-    mode === "local" ? `DATE(p.paid_date AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok')` :
-                       `DATE((p.paid_date AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok') + INTERVAL '60 minutes')`;
+    mode === "utc"   ? `DATE(p.paid_date AT TIME ZONE 'UTC')` :
+    mode === "local" ? `DATE(p.paid_date AT TIME ZONE 'Asia/Bangkok')` :
+                       `DATE((p.paid_date AT TIME ZONE 'Asia/Bangkok') + INTERVAL '60 minutes')`;
 
   let sql = `
     SELECT p.id, p.payment_display_id, p.payment_type, p.status,
