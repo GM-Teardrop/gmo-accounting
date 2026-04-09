@@ -132,14 +132,18 @@ export async function fetchRetohubApiTransactions(
 
   if (process.env.NODE_ENV === "development") {
     console.log(`[retohub-api] ${results.length} results, qrMap size: ${qrMap.size}`);
-    for (const row of results.slice(0, 10)) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    for (const payment of (payments as any[]).slice(0, 10)) {
+      const qrTxId = qrMap.get(payment.id);
       console.log("[retohub-api] row:", {
-        id: row.id,
-        reference: row.reference,
-        paymentId: row.metadata?.qrTransactionId ?? null,
-        amount: row.amount,
-        status: row.status,
-        paidDate: row.paidDate,
+        "account_v2_payment.id": payment.id,
+        "account_v2_payment.payment_display_id": payment.paymentDisplayId,
+        "account_v2_payment.payment_type": payment.paymentType,
+        "account_v2_payment.status": payment.status,
+        "account_v2_payment.paid_date": payment.paidDate,
+        "account_v2_payment.base_amount": payment.baseAmount?.toNumber(),
+        "qrMap.has(id)": qrMap.has(payment.id),
+        "account_v2_paymentqrcode.transaction_id": qrTxId ?? null,
       });
     }
   }
