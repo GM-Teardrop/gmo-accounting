@@ -209,7 +209,8 @@ export default function RetohubApiPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-gray-800 text-gray-400 text-left">
-                <th className="px-4 py-3 font-medium">Payment ID</th>
+                <th className="px-4 py-3 font-medium">Reto Payment Id</th>
+                <th className="px-4 py-3 font-medium">Payment Id</th>
                 <th className="px-4 py-3 font-medium">Paid Date</th>
                 <th className="px-4 py-3 font-medium">Created</th>
                 <th className="px-4 py-3 font-medium text-right">Amount</th>
@@ -225,7 +226,7 @@ export default function RetohubApiPage() {
               {loading ? (
                 Array.from({ length: 10 }).map((_, i) => (
                   <tr key={i} className="border-b border-gray-800/50">
-                    {Array.from({ length: 10 }).map((_, j) => (
+                    {Array.from({ length: 11 }).map((_, j) => (
                       <td key={j} className="px-4 py-3">
                         <div className="h-4 bg-gray-800 rounded animate-pulse" />
                       </td>
@@ -234,7 +235,7 @@ export default function RetohubApiPage() {
                 ))
               ) : filteredData.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="px-4 py-8 text-center text-gray-500">
+                  <td colSpan={11} className="px-4 py-8 text-center text-gray-500">
                     No payments found
                   </td>
                 </tr>
@@ -242,6 +243,9 @@ export default function RetohubApiPage() {
                 filteredData.map((tx) => (
                   <tr key={tx.id} className="border-b border-gray-800/50 hover:bg-gray-800/30">
                     <td className="px-4 py-3 font-mono text-xs text-gray-300">{tx.reference}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-gray-400 max-w-32 truncate" title={(tx.metadata?.qrTransactionId as string) ?? ""}>
+                      {(tx.metadata?.qrTransactionId as string) ?? "—"}
+                    </td>
                     <td className="px-4 py-3 text-gray-300 text-xs">{formatDateForMode(tx.paidDate, timeMode, true)}</td>
                     <td className="px-4 py-3 text-gray-500 text-xs">{formatDateForMode(tx.createdAt, timeMode, true)}</td>
                     <td className="px-4 py-3 text-right font-mono text-gray-200">{formatAmount(tx.amount)}</td>

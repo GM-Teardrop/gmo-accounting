@@ -61,6 +61,23 @@ export async function fetchRetohubApiTransactions(
     orderBy: { createdAt: "desc" },
   });
 
+  // Fetch QR code transaction IDs (GMO Payment Gateway IDs) separately
+  // Can't use Prisma include due to schema mismatch on PaymentQRCode.id
+  const paymentIds = payments.map((p: { id: number }) => p.id);
+  let qrMap = new Map<number, string>();
+  if (paymentIds.length > 0) {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const qrRows: any[] = await client.$queryRawUnsafe(
+        `SELECT payment_id, transaction_id FROM account_v2_paymentqrcode WHERE payment_id = ANY($1::int[])`,
+        paymentIds
+      );
+      qrMap = new Map(qrRows.map((r) => [r.payment_id, r.transaction_id]));
+    } catch {
+      // table might not be accessible
+    }
+  }
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return payments.map((payment: any): UnifiedTransaction => {
     const totalBase = payment.baseAmount?.toNumber() ?? 0;
@@ -97,7 +114,7 @@ export async function fetchRetohubApiTransactions(
         discount,
         transactionCount: payment.transactions.length,
         itemTypes: [...new Set(itemTypes)],
-        qrTransactionId: null,
+        qrTransactionId: qrMap.get(payment.id) ?? null,
       },
     };
   });
