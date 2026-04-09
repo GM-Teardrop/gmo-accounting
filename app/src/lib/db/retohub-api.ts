@@ -80,7 +80,7 @@ export async function fetchRetohubApiTransactions(
           console.log("[retohub-api] QR: 0 rows for paymentIds sample:", paymentIds.slice(0, 5));
         }
       }
-      qrMap = new Map(qrRows.map((r) => [r.payment_id, r.transaction_id]));
+      qrMap = new Map(qrRows.map((r) => [Number(r.payment_id), String(r.transaction_id)]));
     } catch (e) {
       if (process.env.NODE_ENV === "development") {
         console.error("[retohub-api] QR code query failed:", e instanceof Error ? e.message : e);
