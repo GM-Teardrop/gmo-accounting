@@ -68,14 +68,21 @@ export async function fetchRetohubApiTransactions(
   let paramIndex = 1;
 
   if (filter?.dateRange) {
+    // Pass dates as ISO strings for ::date cast
+    const fromStr = filter.dateRange.from instanceof Date
+      ? filter.dateRange.from.toISOString().slice(0, 10)
+      : String(filter.dateRange.from);
+    const toStr = filter.dateRange.to instanceof Date
+      ? filter.dateRange.to.toISOString().slice(0, 10)
+      : String(filter.dateRange.to);
     sql += ` AND ${reportDateExpr} >= $${paramIndex}::date AND ${reportDateExpr} <= $${paramIndex + 1}::date`;
-    params.push(filter.dateRange.from, filter.dateRange.to);
+    params.push(fromStr, toStr);
     paramIndex += 2;
   }
   if (filter?.status?.length) {
-    sql += ` AND p.status = ANY($${paramIndex}::text[])`;
-    params.push(filter.status.map((s) => s.toLowerCase()));
-    paramIndex++;
+    // Inline status values — Prisma $queryRawUnsafe doesn't handle array params well
+    const statusList = filter.status.map((s) => `'${s.toLowerCase()}'`).join(",");
+    sql += ` AND p.status IN (${statusList})`;
   }
   if (filter?.search) {
     sql += ` AND (p.payment_display_id ILIKE $${paramIndex})`;
