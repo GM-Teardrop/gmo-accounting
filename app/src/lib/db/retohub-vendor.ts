@@ -1,6 +1,10 @@
 import { getRetohubVendorClient } from "./clients";
 import type { UnifiedTransaction, TransactionFilter, DateRange } from "../types";
 
+// Retohub Vendor DB: FastAPI/SQLAlchemy — timestamptz columns, enum status
+// No paid_date — use created_at for date filtering
+// Status enum: COMPLETED=paid, PENDING/PROCESSING/AWAITING_PAYMENT=pending, FAILED=failed
+
 function mapStatus(status: string | null): UnifiedTransaction["status"] {
   switch (status?.toUpperCase()) {
     case "COMPLETED": return "paid";
@@ -30,16 +34,31 @@ function mapVendorToGateway(vendor: string | null): UnifiedTransaction["gateway"
   }
 }
 
+// Map unified status to DB enum values
+const STATUS_TO_DB: Record<string, string[]> = {
+  paid: ["COMPLETED"],
+  pending: ["PENDING", "PROCESSING", "AWAITING_PAYMENT"],
+  failed: ["FAILED"],
+  canceled: ["FAILED"],
+};
+
 export async function fetchRetohubVendorTransactions(
   filter?: TransactionFilter
 ): Promise<UnifiedTransaction[]> {
   const client = getRetohubVendorClient();
 
-  // Use raw SQL to avoid Prisma enum conversion issues
+  // timestamptz — single AT TIME ZONE conversion (same as retohub-api)
+  const mode = filter?.timeMode ?? "localbank";
+  const reportDateExpr =
+    mode === "utc"   ? `DATE(pt.created_at AT TIME ZONE 'UTC')` :
+    mode === "local" ? `DATE(pt.created_at AT TIME ZONE 'Asia/Bangkok')` :
+                       `DATE((pt.created_at AT TIME ZONE 'Asia/Bangkok') + INTERVAL '60 minutes')`;
+
   let sql = `
     SELECT pt.id, pt.partner_id, pt.product_id, pt.partner_tx_id,
            pt.batch_partner_tx_id, pt.amount, pt.status::text as status,
            pt.payment_method, pt.refund_info, pt.created_at,
+           ${reportDateExpr} AS reporting_date,
            vt.vendor
     FROM partner_transactions pt
     LEFT JOIN vendor_transactions vt ON vt.partner_transaction_id = pt.id
@@ -50,18 +69,20 @@ export async function fetchRetohubVendorTransactions(
   let paramIndex = 1;
 
   if (filter?.dateRange) {
-    sql += ` AND pt.created_at >= $${paramIndex} AND pt.created_at <= $${paramIndex + 1}`;
-    params.push(filter.dateRange.from, filter.dateRange.to);
+    const fromStr = filter.dateRange.from instanceof Date
+      ? filter.dateRange.from.toISOString().slice(0, 10)
+      : String(filter.dateRange.from);
+    const toStr = filter.dateRange.to instanceof Date
+      ? filter.dateRange.to.toISOString().slice(0, 10)
+      : String(filter.dateRange.to);
+    sql += ` AND ${reportDateExpr} >= $${paramIndex}::date AND ${reportDateExpr} <= $${paramIndex + 1}::date`;
+    params.push(fromStr, toStr);
     paramIndex += 2;
   }
   if (filter?.status?.length) {
-    const statusMap: Record<string, string> = {
-      paid: "COMPLETED", pending: "PENDING", failed: "FAILED", canceled: "FAILED",
-    };
-    const mapped = filter.status.map((s) => statusMap[s] ?? s.toUpperCase());
-    sql += ` AND pt.status::text = ANY($${paramIndex}::text[])`;
-    params.push(mapped);
-    paramIndex++;
+    const dbStatuses = filter.status.flatMap((s) => STATUS_TO_DB[s] ?? [s.toUpperCase()]);
+    const statusList = dbStatuses.map((s) => `'${s}'`).join(",");
+    sql += ` AND pt.status::text IN (${statusList})`;
   }
   if (filter?.search) {
     sql += ` AND (pt.partner_tx_id ILIKE $${paramIndex} OR pt.batch_partner_tx_id ILIKE $${paramIndex})`;
@@ -71,8 +92,16 @@ export async function fetchRetohubVendorTransactions(
 
   sql += ` ORDER BY pt.created_at DESC`;
 
+  if (process.env.NODE_ENV === "development") {
+    console.log("[retohub-vendor] params:", params);
+  }
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const rows: any[] = await client.$queryRawUnsafe(sql, ...params);
+
+  if (process.env.NODE_ENV === "development") {
+    console.log(`[retohub-vendor] ${rows.length} rows`);
+  }
 
   return rows.map((tx): UnifiedTransaction => ({
     id: `rvnd-${tx.id}`,
@@ -88,13 +117,14 @@ export async function fetchRetohubVendorTransactions(
     reference: tx.partner_tx_id ?? String(tx.id),
     description: tx.batch_partner_tx_id ? `Batch: ${tx.batch_partner_tx_id}` : null,
     metadata: {
-      partnerTransactionId: tx.id,
+      partnerTransactionId: Number(tx.id),
       partnerTxId: tx.partner_tx_id,
       batchPartnerTxId: tx.batch_partner_tx_id,
-      partnerId: tx.partner_id,
-      productId: tx.product_id,
+      partnerId: Number(tx.partner_id),
+      productId: Number(tx.product_id),
       vendor: tx.vendor,
       refundInfo: tx.refund_info,
+      reportingDate: tx.reporting_date,
     },
   }));
 }

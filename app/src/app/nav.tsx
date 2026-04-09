@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, List, ShoppingCart, Settings } from "lucide-react";
+import { LayoutDashboard, List, ShoppingCart, Package, Settings } from "lucide-react";
 
 const links = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/transactions", label: "Payment Gateway", icon: List },
   { href: "/retohub-api", label: "Retohub API", icon: ShoppingCart },
+  { href: "/retohub-vendor", label: "Retohub Vendor", icon: Package },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
