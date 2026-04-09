@@ -42,7 +42,7 @@ All under `linked-projects/`. **NEVER edit any file inside the symlink subfolder
 - **Framework:** Next.js 16.2.2 (App Router) + React 19 + TypeScript
 - **ORM:** Prisma 6.x (multi-datasource — 4 PostgreSQL connections)
 - **Styling:** Tailwind CSS 4
-- **Charts:** Recharts 3 (planned for Phase 6)
+- **Charts:** Recharts 3 (planned)
 - **Encryption:** Node.js built-in `crypto` (AES-256-GCM, PBKDF2)
 
 ## App Structure (`app/`)
@@ -51,26 +51,30 @@ All under `linked-projects/`. **NEVER edit any file inside the symlink subfolder
 app/
 ├── src/
 │   ├── app/                    # Next.js App Router pages
-│   │   ├── nav.tsx             # Sidebar navigation component
-│   │   ├── page.tsx            # Dashboard (live summary data)
-│   │   ├── transactions/page.tsx # Transaction table with filters/search/pagination
+│   │   ├── nav.tsx             # Sidebar navigation
+│   │   ├── date-range-picker.tsx # Shared date range + timezone picker
+│   │   ├── page.tsx            # Dashboard (summary from gmo-gateway)
+│   │   ├── transactions/page.tsx # Payment Gateway report
+│   │   ├── retohub-api/page.tsx  # Retohub API report
 │   │   ├── setup/page.tsx      # First-time DB setup / import
 │   │   ├── settings/page.tsx   # Connection status, export/import config
-│   │   ├── api/summary/        # Summary data endpoint
-│   │   ├── api/transactions/   # Transaction list endpoint (paginated, filterable)
+│   │   ├── api/summary/        # Dashboard summary endpoint
+│   │   ├── api/transactions/   # Payment Gateway data endpoint
+│   │   ├── api/retohub-api/    # Retohub API data endpoint
 │   │   └── api/config/         # Config save/export/import/status endpoints
 │   ├── lib/
 │   │   ├── crypto.ts           # AES-256-GCM + PBKDF2 + machine key
 │   │   ├── config.ts           # Read/write credentials.enc + .config files
-│   │   ├── types.ts            # UnifiedTransaction, SummaryData, filters
+│   │   ├── date-utils.ts       # Timezone conversion, report date helpers
+│   │   ├── types.ts            # UnifiedTransaction, SummaryData, TimeMode, filters
 │   │   ├── hooks/              # useConfigCheck
 │   │   └── db/
 │   │       ├── clients.ts      # Prisma multi-client manager
-│   │       ├── gmo-gateway.ts  # GMO Gateway queries + normalizer
-│   │       ├── retohub-api.ts  # Retohub API queries + normalizer
-│   │       ├── retohub-vendor.ts # Retohub Vendor queries + normalizer
-│   │       ├── app.ts          # Memo queries + normalizer
-│   │       └── unified.ts      # Aggregates all sources
+│   │       ├── gmo-gateway.ts  # GMO Gateway raw SQL queries
+│   │       ├── retohub-api.ts  # Retohub API raw SQL queries
+│   │       ├── retohub-vendor.ts # Retohub Vendor queries
+│   │       ├── app.ts          # Memo queries
+│   │       └── unified.ts      # Summary aggregation (gmo-gateway primary)
 │   └── proxy.ts                # Next 16 proxy (replaces middleware)
 ├── prisma/schema/
 │   ├── app.prisma              # App DB (memos) — migrations here only
@@ -81,11 +85,60 @@ app/
 └── config/credentials.enc      # Encrypted local config (git-ignored)
 ```
 
+## Reports
+
+### Payment Gateway Report (`/transactions`)
+- **Data source:** `gmo-payment-gateway` DB (primary source of received amounts)
+- **Queries:** Raw SQL via `$queryRawUnsafe` (Prisma type mismatches — DB uses integer IDs, enum statuses)
+- **Tables:** `Transactions` LEFT JOIN `Invoices` (on `transactions_id`) LEFT JOIN `Merchants`
+- **Amount:** `Invoices.total_amount` or `Invoices.amount`
+- **Date column:** `paid_at` (`timestamp without time zone`, stored in UTC)
+- **Columns:** Report Date, Service (merchant name), Payment Id (tx.id), Paid Date, Created, Amount, Status, Gateway, Method
+- **Filters:** Service (merchant name), Status (default: paid), Date range, Search
+- **Summary:** Total Amount + Payment count (filtered results only)
+
+### Retohub API Report (`/retohub-api`)
+- **Data source:** `retohub-api` DB (buyer checkout, makes requests to gmo-gateway)
+- **Queries:** Raw SQL via `$queryRawUnsafe`
+- **Tables:** `account_v2_payment` LEFT JOIN `account_v2_paymentqrcode` (for GMO transaction UUID)
+- **Item types:** Subquery on `account_v2_transaction` + `account_v2_transactionitem`
+- **Amount:** `base_amount + payment_fee - (base_amount_discount + payment_fee_discount)`
+- **Date column:** `paid_date` (`timestamp with time zone`, Django default)
+- **Columns:** Report Date, Reto Payment Id, Payment Id (GMO UUID from paymentqrcode), Paid Date, Created, Amount, Fee, Discount, Status, Gateway, Method, Note
+- **Filters:** Gateway (item type), Status (default: paid), Date range, Search
+- **Summary:** Total Amount + Payment count (filtered results only)
+
+### Dashboard (`/`)
+- **Data source:** gmo-gateway only (primary source of truth for received amounts)
+- **Summary:** Total Volume (paid only), Total Count, By Status, By Gateway, By Payment Method
+
+## Timezone Logic
+
+All reports support 3 timezone modes for date range filtering and Report Date grouping:
+
+| Mode | Report Date Expression | Description |
+|------|----------------------|-------------|
+| **UTC** | `DATE(paid_at)` or `DATE(paid_date AT TIME ZONE 'UTC')` | Group by UTC+0 date |
+| **Local (UTC+7)** | `DATE(paid_at AT TIME ZONE 'UTC' AT TIME ZONE 'Bangkok')` or `DATE(paid_date AT TIME ZONE 'Bangkok')` | Group by UTC+7 date |
+| **Bank (23:00-22:59)** | `DATE((...Bangkok) + INTERVAL '60 minutes')` | Banking day: 23:00+ rolls to next day |
+
+**Important:** The AT TIME ZONE syntax differs by column type:
+- `timestamp without time zone` (gmo-gateway `paid_at`): needs double conversion — `AT TIME ZONE 'UTC' AT TIME ZONE 'Bangkok'`
+- `timestamp with time zone` (retohub-api `paid_date`): needs single conversion — `AT TIME ZONE 'Bangkok'`
+
+The same `reportDateExpr` is used in both `SELECT` (for display) and `WHERE` (for filtering), ensuring consistency.
+
+**Default:** Last month, Bank mode (23:00-22:59 UTC+7), Status: paid only.
+
 ## Conventions
 
 - All DB credentials encrypted at rest (machine-key for local, password for portable)
 - External DBs always readonly — no migrations run against them
 - Next 16: uses `proxy.ts` instead of deprecated `middleware.ts`
+- gmo-gateway is the primary source of truth for received payment amounts
+- Other projects (retohub-api, retohub-vendor) make requests to the gateway — not separate payment sources
+- Raw SQL used where Prisma has type mismatches (integer IDs, enum columns, timestamptz differences)
+- Summary totals count only `paid` status (not pending/failed/canceled)
 
 ## Dependencies
 
@@ -99,5 +152,11 @@ See `app/package.json`. Key: next, react, @prisma/client, prisma, recharts, zod,
 - 2026-04-08: Added subproject analysis files (gmo-payment-gateway.md, retohub-api.md, retohub-vendor.md).
 - 2026-04-08: Created reporting app plan (plans/reporting-app.md).
 - 2026-04-08: Implemented Phases 1-3: Next.js app, Prisma multi-DB, encrypted config system, data layer with unified normalizer.
-- 2026-04-08: Phase 4 review: split unified `date` into `paidDate` (nullable) + `createdAt`; GMO Gateway reference uses `tx.id` as primary for cross-system joining.
-- 2026-04-08: Phase 5 UI: API routes (/api/summary, /api/transactions), sidebar nav, dashboard with live summary, transactions page with table/filters/search/pagination.
+- 2026-04-08: Phase 4 review: split `date` into `paidDate` + `createdAt`; GMO reference = tx.id.
+- 2026-04-08: Phase 5 UI: dashboard, Payment Gateway report, sidebar nav, date range picker with 3 timezone modes.
+- 2026-04-08: Summary uses gmo-gateway only as primary amount source; exclude failed/canceled from all totals.
+- 2026-04-08: Fix timezone: gmo-gateway timestamps are UTC (timestamp without tz), use AT TIME ZONE double conversion.
+- 2026-04-08: SQL reporting_date formula for banking day: DATE((paid_at AT TIME ZONE ... Bangkok) + INTERVAL '60 minutes').
+- 2026-04-08: Renamed Transactions→Payments→Payment Gateway; added Service filter (merchant name).
+- 2026-04-09: Added Retohub API report with Payment Id (GMO UUID from paymentqrcode), raw SQL, timezone-aware filtering.
+- 2026-04-09: Fix retohub-api timezone: timestamptz needs single AT TIME ZONE conversion (not double like gmo-gateway).
