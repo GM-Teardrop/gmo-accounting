@@ -62,21 +62,19 @@ export async function fetchRetohubApiTransactions(
   });
 
   // Fetch GMO Payment Gateway IDs from account_v2_paymentqrcode
-  // Only QR code payments have entries in this table
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const qrPaymentIds = (payments as any[])
-    .filter((p) => ["qrcode", "qr_code"].includes(p.paymentType?.toLowerCase() ?? ""))
-    .map((p) => p.id);
+  const allPaymentIds = payments.map((p: { id: number }) => p.id);
   let qrMap = new Map<number, string>();
-  if (qrPaymentIds.length > 0) {
+  if (allPaymentIds.length > 0) {
     try {
+      // Use IN list instead of ANY($1::int[]) for compatibility
+      const placeholders = allPaymentIds.map((_: unknown, i: number) => `$${i + 1}`).join(",");
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const qrRows: any[] = await client.$queryRawUnsafe(
-        `SELECT payment_id, transaction_id FROM account_v2_paymentqrcode WHERE payment_id = ANY($1::int[])`,
-        qrPaymentIds
+        `SELECT payment_id, transaction_id FROM account_v2_paymentqrcode WHERE payment_id IN (${placeholders})`,
+        ...allPaymentIds
       );
       if (process.env.NODE_ENV === "development") {
-        console.log("[retohub-api] QR query:", { qrPaymentIdCount: qrPaymentIds.length, qrRowCount: qrRows.length });
+        console.log("[retohub-api] QR query:", { paymentIdCount: allPaymentIds.length, qrRowCount: qrRows.length });
         if (qrRows.length > 0) {
           console.log("[retohub-api] QR sample:", JSON.stringify(qrRows.slice(0, 3)));
         }
