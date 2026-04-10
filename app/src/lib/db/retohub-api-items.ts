@@ -29,7 +29,7 @@ async function loadProjectMappings(): Promise<Map<string, string>> {
   try {
     // Ensure table exists (auto-migrate)
     await appClient.$queryRawUnsafe(`
-      CREATE TABLE IF NOT EXISTS "project_mappings" (
+      CREATE TABLE IF NOT EXISTS "public"."project_mappings" (
         "id" TEXT NOT NULL DEFAULT gen_random_uuid(),
         "match_type" TEXT NOT NULL,
         "match_value" TEXT NOT NULL,
@@ -40,7 +40,7 @@ async function loadProjectMappings(): Promise<Map<string, string>> {
     `);
     // Seed defaults
     await appClient.$queryRawUnsafe(`
-      INSERT INTO "project_mappings" ("id", "match_type", "match_value", "project_name")
+      INSERT INTO "public"."project_mappings" ("id", "match_type", "match_value", "project_name")
       VALUES
         (gen_random_uuid(), 'item_type', 'uid', 'Reto Hub'),
         (gen_random_uuid(), 'item_type', 'wepay', 'Reto Hub')
