@@ -149,7 +149,7 @@ export async function fetchSalesBreakdownItems(
       paymentFeeDiscount: Number(r.payment_fee_discount ?? 0),
       paidDate: r.paid_date ?? null,
       createdAt: r.created_at ?? new Date(),
-      reportingDate: r.reporting_date,
+      reportingDate: r.reporting_date instanceof Date ? r.reporting_date.toISOString().slice(0, 10) : String(r.reporting_date ?? ""),
     };
   });
 }
