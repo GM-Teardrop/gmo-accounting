@@ -186,3 +186,120 @@ export function computeSalesBreakdownSummary(
     itemCount: items.length,
   };
 }
+
+export interface MonthlySummaryType {
+  type: string;
+  gmv: number;
+  commission: number;
+  sellerPayout: number;
+  itemCount: number;
+}
+
+export interface MonthlySummaryCategory {
+  category: string;
+  gmv: number;
+  commission: number;
+  sellerPayout: number;
+  itemCount: number;
+  types: MonthlySummaryType[];
+}
+
+export interface MonthlySummaryRow {
+  month: string; // YYYY-MM
+  gmv: number;
+  commission: number;
+  paymentFees: number;
+  platformRevenue: number;
+  sellerPayout: number;
+  grossReceived: number;
+  itemCount: number;
+  categories: MonthlySummaryCategory[];
+}
+
+export function computeMonthlySummary(items: SalesBreakdownItem[]): MonthlySummaryRow[] {
+  // Group by month → category → type
+  const monthMap = new Map<string, {
+    items: SalesBreakdownItem[];
+    seenPaymentIds: Set<number>;
+    paymentFees: number;
+  }>();
+
+  for (const item of items) {
+    const month = item.reportingDate?.slice(0, 7) ?? "unknown";
+    let entry = monthMap.get(month);
+    if (!entry) {
+      entry = { items: [], seenPaymentIds: new Set(), paymentFees: 0 };
+      monthMap.set(month, entry);
+    }
+    entry.items.push(item);
+    if (!entry.seenPaymentIds.has(item.paymentId)) {
+      entry.seenPaymentIds.add(item.paymentId);
+      entry.paymentFees += item.paymentFee - item.paymentFeeDiscount;
+    }
+  }
+
+  const rows: MonthlySummaryRow[] = [];
+
+  for (const [month, { items: monthItems, paymentFees }] of monthMap) {
+    // Group by category
+    const catMap = new Map<string, SalesBreakdownItem[]>();
+    for (const item of monthItems) {
+      const arr = catMap.get(item.category) ?? [];
+      arr.push(item);
+      catMap.set(item.category, arr);
+    }
+
+    const categories: MonthlySummaryCategory[] = [];
+    let monthGmv = 0, monthCommission = 0, monthSellerPayout = 0, monthItemCount = 0;
+
+    for (const [category, catItems] of catMap) {
+      // Group by type within category
+      const typeMap = new Map<string, SalesBreakdownItem[]>();
+      for (const item of catItems) {
+        const arr = typeMap.get(item.type) ?? [];
+        arr.push(item);
+        typeMap.set(item.type, arr);
+      }
+
+      const types: MonthlySummaryType[] = [];
+      let catGmv = 0, catCommission = 0, catSellerPayout = 0, catItemCount = 0;
+
+      for (const [type, typeItems] of typeMap) {
+        let tGmv = 0, tCommission = 0, tSellerPayout = 0;
+        for (const i of typeItems) {
+          tGmv += i.gmv;
+          tCommission += i.retoFee;
+          tSellerPayout += i.sellerPayout;
+        }
+        types.push({ type, gmv: tGmv, commission: tCommission, sellerPayout: tSellerPayout, itemCount: typeItems.length });
+        catGmv += tGmv;
+        catCommission += tCommission;
+        catSellerPayout += tSellerPayout;
+        catItemCount += typeItems.length;
+      }
+
+      types.sort((a, b) => b.gmv - a.gmv);
+      categories.push({ category, gmv: catGmv, commission: catCommission, sellerPayout: catSellerPayout, itemCount: catItemCount, types });
+      monthGmv += catGmv;
+      monthCommission += catCommission;
+      monthSellerPayout += catSellerPayout;
+      monthItemCount += catItemCount;
+    }
+
+    categories.sort((a, b) => b.gmv - a.gmv);
+    rows.push({
+      month,
+      gmv: monthGmv,
+      commission: monthCommission,
+      paymentFees: paymentFees,
+      platformRevenue: monthCommission + paymentFees,
+      sellerPayout: monthSellerPayout,
+      grossReceived: monthGmv + paymentFees,
+      itemCount: monthItemCount,
+      categories,
+    });
+  }
+
+  rows.sort((a, b) => a.month.localeCompare(b.month));
+  return rows;
+}

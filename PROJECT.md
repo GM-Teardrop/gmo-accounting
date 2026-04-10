@@ -125,6 +125,13 @@ app/
 - **Filters:** Category, Item Type, Payment Status (default: paid), Date range, Search
 - **Summary:** GMV, Commission, Payment Fees, Platform Revenue, Seller Payout, Item count
 
+### Monthly Summary Report (`/reports/monthly-summary`)
+- **Data source:** `retohub-api` DB (same as Sales Breakdown), will add retohub-vendor later
+- **Aggregation:** Monthly, broken down by category (escrow / 3rd-party) → item type
+- **Columns:** Gross Received, GMV, Commission, Payment Fees, Platform Revenue, Seller Payout, Items
+- **UI:** Expandable rows — month → category → type
+- **Grand total row** when multiple months shown
+
 ### Dashboard (`/`)
 - **Data source:** gmo-gateway only (primary source of truth for received amounts)
 - **Summary:** Total Volume (paid only), Total Count, By Status, By Gateway, By Payment Method
@@ -194,3 +201,4 @@ See `app/package.json`. Key: next, react, @prisma/client, prisma, recharts, zod,
 - 2026-04-09: Added Retohub API report with Payment Id (GMO UUID from paymentqrcode), raw SQL, timezone-aware filtering.
 - 2026-04-09: Fix retohub-api timezone: timestamptz needs single AT TIME ZONE conversion (not double like gmo-gateway).
 - 2026-04-10: Added Sales Breakdown report (item-level: escrow/3rd-party categories, GMV, commission, seller payout, payment fees).
+- 2026-04-10: Added Monthly Summary report (monthly aggregation by category and item type).

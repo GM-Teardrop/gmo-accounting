@@ -1,0 +1,277 @@
+"use client";
+
+import { useEffect, useState, useCallback, useRef } from "react";
+import { useConfigCheck } from "@/lib/hooks/useConfigCheck";
+import { ChevronDown, ChevronRight } from "lucide-react";
+import { DateRangePicker, getDefaultRange } from "../../date-range-picker";
+import { type TimeMode } from "@/lib/date-utils";
+
+interface SummaryType {
+  type: string;
+  gmv: number;
+  commission: number;
+  sellerPayout: number;
+  itemCount: number;
+}
+
+interface SummaryCategory {
+  category: string;
+  gmv: number;
+  commission: number;
+  sellerPayout: number;
+  itemCount: number;
+  types: SummaryType[];
+}
+
+interface MonthRow {
+  month: string;
+  gmv: number;
+  commission: number;
+  paymentFees: number;
+  platformRevenue: number;
+  sellerPayout: number;
+  grossReceived: number;
+  itemCount: number;
+  categories: SummaryCategory[];
+}
+
+interface ApiResponse {
+  data: MonthRow[];
+  error?: string;
+}
+
+const CATEGORY_COLORS: Record<string, string> = {
+  escrow: "bg-purple-900/50 text-purple-300",
+  "3rd-party": "bg-orange-900/50 text-orange-300",
+  other: "bg-gray-700/50 text-gray-400",
+};
+
+function formatAmount(n: number): string {
+  return n.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function formatMonth(m: string): string {
+  const [year, month] = m.split("-");
+  const date = new Date(Number(year), Number(month) - 1);
+  return date.toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+}
+
+export default function MonthlySummaryPage() {
+  useConfigCheck();
+
+  const [data, setData] = useState<MonthRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Expanded state: month → expanded, month:category → expanded
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+
+  // Date range + time mode
+  const defaultRange = useRef(getDefaultRange());
+  const [dateFrom, setDateFrom] = useState(defaultRange.current.from);
+  const [dateTo, setDateTo] = useState(defaultRange.current.to);
+  const [timeMode, setTimeMode] = useState<TimeMode>("localbank");
+
+  function handleRangeChange(from: string, to: string, mode: TimeMode) {
+    setDateFrom(from);
+    setDateTo(to);
+    setTimeMode(mode);
+  }
+
+  const fetchData = useCallback(() => {
+    setLoading(true);
+    const params = new URLSearchParams();
+    params.set("from", dateFrom);
+    params.set("to", dateTo);
+    params.set("mode", timeMode);
+    params.append("status", "paid");
+
+    fetch(`/api/reports/monthly-summary?${params}`)
+      .then((r) => r.json())
+      .then((res: ApiResponse) => {
+        if (res.error) {
+          setError(res.error);
+        } else {
+          setData(res.data);
+          setError(null);
+          // Auto-expand all months
+          const keys = new Set<string>();
+          for (const row of res.data) {
+            keys.add(row.month);
+          }
+          setExpanded(keys);
+        }
+      })
+      .catch((e) => setError(e.message))
+      .finally(() => setLoading(false));
+  }, [dateFrom, dateTo, timeMode]);
+
+  useEffect(() => { fetchData(); }, [fetchData]);
+
+  function toggleExpand(key: string) {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key); else next.add(key);
+      return next;
+    });
+  }
+
+  // Grand totals
+  const totals = data.reduce(
+    (acc, row) => ({
+      gmv: acc.gmv + row.gmv,
+      commission: acc.commission + row.commission,
+      paymentFees: acc.paymentFees + row.paymentFees,
+      platformRevenue: acc.platformRevenue + row.platformRevenue,
+      sellerPayout: acc.sellerPayout + row.sellerPayout,
+      grossReceived: acc.grossReceived + row.grossReceived,
+      itemCount: acc.itemCount + row.itemCount,
+    }),
+    { gmv: 0, commission: 0, paymentFees: 0, platformRevenue: 0, sellerPayout: 0, grossReceived: 0, itemCount: 0 }
+  );
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+        <h1 className="text-2xl font-bold">Monthly Summary</h1>
+        <DateRangePicker onRangeChange={handleRangeChange} />
+      </div>
+
+      {error && (
+        <div className="bg-red-900/30 border border-red-700 text-red-300 px-4 py-3 rounded-lg mb-4">
+          {error}
+        </div>
+      )}
+
+      <div className="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-gray-800 text-gray-400 text-left">
+                <th className="px-4 py-3 font-medium w-64">Period</th>
+                <th className="px-4 py-3 font-medium text-right">Gross Received</th>
+                <th className="px-4 py-3 font-medium text-right">GMV</th>
+                <th className="px-4 py-3 font-medium text-right">Commission</th>
+                <th className="px-4 py-3 font-medium text-right">Payment Fees</th>
+                <th className="px-4 py-3 font-medium text-right">Platform Revenue</th>
+                <th className="px-4 py-3 font-medium text-right">Seller Payout</th>
+                <th className="px-4 py-3 font-medium text-right">Items</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                Array.from({ length: 3 }).map((_, i) => (
+                  <tr key={i} className="border-b border-gray-800/50">
+                    {Array.from({ length: 8 }).map((_, j) => (
+                      <td key={j} className="px-4 py-3">
+                        <div className="h-4 bg-gray-800 rounded animate-pulse" />
+                      </td>
+                    ))}
+                  </tr>
+                ))
+              ) : data.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="px-4 py-8 text-center text-gray-500">
+                    No data found
+                  </td>
+                </tr>
+              ) : (
+                <>
+                  {data.map((row) => {
+                    const monthExpanded = expanded.has(row.month);
+                    return (
+                      <Fragment key={row.month}>
+                        {/* Month row */}
+                        <tr
+                          className="border-b border-gray-800 bg-gray-800/30 cursor-pointer hover:bg-gray-800/50"
+                          onClick={() => toggleExpand(row.month)}
+                        >
+                          <td className="px-4 py-3 font-medium text-gray-100">
+                            <span className="inline-flex items-center gap-2">
+                              {monthExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                              {formatMonth(row.month)}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-right font-mono font-medium text-gray-100">{formatAmount(row.grossReceived)}</td>
+                          <td className="px-4 py-3 text-right font-mono text-gray-200">{formatAmount(row.gmv)}</td>
+                          <td className="px-4 py-3 text-right font-mono text-gray-300">{formatAmount(row.commission)}</td>
+                          <td className="px-4 py-3 text-right font-mono text-gray-300">{formatAmount(row.paymentFees)}</td>
+                          <td className="px-4 py-3 text-right font-mono text-gray-200">{formatAmount(row.platformRevenue)}</td>
+                          <td className="px-4 py-3 text-right font-mono text-gray-200">{formatAmount(row.sellerPayout)}</td>
+                          <td className="px-4 py-3 text-right text-gray-300">{row.itemCount.toLocaleString()}</td>
+                        </tr>
+
+                        {/* Category rows */}
+                        {monthExpanded && row.categories.map((cat) => {
+                          const catKey = `${row.month}:${cat.category}`;
+                          const catExpanded = expanded.has(catKey);
+                          return (
+                            <Fragment key={catKey}>
+                              <tr
+                                className="border-b border-gray-800/30 cursor-pointer hover:bg-gray-800/20"
+                                onClick={() => toggleExpand(catKey)}
+                              >
+                                <td className="pl-10 pr-4 py-2.5">
+                                  <span className="inline-flex items-center gap-2">
+                                    {catExpanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                                    <span className={`px-2 py-0.5 rounded text-xs ${CATEGORY_COLORS[cat.category] ?? "bg-gray-700 text-gray-300"}`}>
+                                      {cat.category}
+                                    </span>
+                                  </span>
+                                </td>
+                                <td className="px-4 py-2.5 text-right font-mono text-gray-300">{formatAmount(cat.gmv)}</td>
+                                <td className="px-4 py-2.5 text-right font-mono text-gray-400">{formatAmount(cat.gmv)}</td>
+                                <td className="px-4 py-2.5 text-right font-mono text-gray-400">{formatAmount(cat.commission)}</td>
+                                <td className="px-4 py-2.5"></td>
+                                <td className="px-4 py-2.5"></td>
+                                <td className="px-4 py-2.5 text-right font-mono text-gray-400">{formatAmount(cat.sellerPayout)}</td>
+                                <td className="px-4 py-2.5 text-right text-gray-400">{cat.itemCount.toLocaleString()}</td>
+                              </tr>
+
+                              {/* Type rows */}
+                              {catExpanded && cat.types.map((t) => (
+                                <tr key={`${catKey}:${t.type}`} className="border-b border-gray-800/10">
+                                  <td className="pl-16 pr-4 py-2 text-gray-500 text-xs">{t.type}</td>
+                                  <td className="px-4 py-2 text-right font-mono text-gray-500 text-xs">{formatAmount(t.gmv)}</td>
+                                  <td className="px-4 py-2 text-right font-mono text-gray-500 text-xs">{formatAmount(t.gmv)}</td>
+                                  <td className="px-4 py-2 text-right font-mono text-gray-500 text-xs">{formatAmount(t.commission)}</td>
+                                  <td className="px-4 py-2"></td>
+                                  <td className="px-4 py-2"></td>
+                                  <td className="px-4 py-2 text-right font-mono text-gray-500 text-xs">
+                                    {t.sellerPayout > 0 ? formatAmount(t.sellerPayout) : "—"}
+                                  </td>
+                                  <td className="px-4 py-2 text-right text-gray-500 text-xs">{t.itemCount.toLocaleString()}</td>
+                                </tr>
+                              ))}
+                            </Fragment>
+                          );
+                        })}
+                      </Fragment>
+                    );
+                  })}
+
+                  {/* Grand total row */}
+                  {data.length > 1 && (
+                    <tr className="border-t-2 border-gray-700 bg-gray-800/50">
+                      <td className="px-4 py-3 font-bold text-gray-100">Total</td>
+                      <td className="px-4 py-3 text-right font-mono font-bold text-gray-100">{formatAmount(totals.grossReceived)}</td>
+                      <td className="px-4 py-3 text-right font-mono font-bold text-gray-200">{formatAmount(totals.gmv)}</td>
+                      <td className="px-4 py-3 text-right font-mono font-bold text-gray-300">{formatAmount(totals.commission)}</td>
+                      <td className="px-4 py-3 text-right font-mono font-bold text-gray-300">{formatAmount(totals.paymentFees)}</td>
+                      <td className="px-4 py-3 text-right font-mono font-bold text-gray-200">{formatAmount(totals.platformRevenue)}</td>
+                      <td className="px-4 py-3 text-right font-mono font-bold text-gray-200">{formatAmount(totals.sellerPayout)}</td>
+                      <td className="px-4 py-3 text-right font-bold text-gray-300">{totals.itemCount.toLocaleString()}</td>
+                    </tr>
+                  )}
+                </>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Need Fragment for JSX
+import { Fragment } from "react";

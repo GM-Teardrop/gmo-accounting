@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, List, ShoppingCart, Package, Settings, Database, FileBarChart } from "lucide-react";
+import { LayoutDashboard, List, ShoppingCart, Package, Settings, Database, FileBarChart, CalendarRange } from "lucide-react";
 
 interface NavLink {
   href: string;
@@ -33,6 +33,7 @@ const sections: NavSection[] = [
     title: "Reports",
     links: [
       { href: "/reports/sales-breakdown", label: "Reto Sale Breakdown", icon: FileBarChart },
+      { href: "/reports/monthly-summary", label: "Monthly Summary", icon: CalendarRange },
     ],
   },
   {
