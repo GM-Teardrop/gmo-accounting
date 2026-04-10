@@ -163,7 +163,7 @@ export default function SalesBreakdownPage() {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div className="flex items-center gap-4">
-          <h1 className="text-2xl font-bold">Sales Breakdown</h1>
+          <h1 className="text-2xl font-bold">Reto Sale Breakdown</h1>
           <span className="text-sm text-gray-500">{total.toLocaleString()} items</span>
         </div>
         <DateRangePicker onRangeChange={handleRangeChange} />
