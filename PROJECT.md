@@ -152,6 +152,7 @@ When a buyer on retohub-api purchases an item of type **uid**, retohub-api calls
 - Next 16: uses `proxy.ts` instead of deprecated `middleware.ts`
 - gmo-gateway is the primary source of truth for received payment amounts
 - Other projects (retohub-api, retohub-vendor) make requests to the gateway — not separate payment sources
+- Sidebar nav uses grouped sections: "Data Sources" (single-source reports), "Reports" (multi-source reports, future)
 - Raw SQL used where Prisma has type mismatches (integer IDs, enum columns, timestamptz differences)
 - Summary totals count only `paid` status (not pending/failed/canceled)
 
