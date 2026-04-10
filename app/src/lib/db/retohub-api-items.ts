@@ -23,11 +23,25 @@ export function clearProjectMappingsCache() {
   _projectMappingsCache = null;
 }
 
-async function ensureProjectMappingsTable() {
+// Find the schema where app tables live (same schema as memos table)
+let _appSchema: string | null = null;
+
+export async function getAppSchema(): Promise<string> {
+  if (_appSchema) return _appSchema;
   const client = getAppClient();
-  // Create in the user's default schema (no explicit schema qualifier)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rows: any[] = await client.$queryRawUnsafe(
+    `SELECT schemaname FROM pg_tables WHERE tablename = 'memos' LIMIT 1`
+  );
+  _appSchema = rows[0]?.schemaname ?? "public";
+  return _appSchema;
+}
+
+export async function ensureProjectMappingsTable() {
+  const client = getAppClient();
+  const schema = await getAppSchema();
   await client.$queryRawUnsafe(`
-    CREATE TABLE IF NOT EXISTS project_mappings (
+    CREATE TABLE IF NOT EXISTS "${schema}".project_mappings (
       id TEXT NOT NULL DEFAULT gen_random_uuid(),
       match_type TEXT NOT NULL,
       match_value TEXT NOT NULL,
@@ -37,7 +51,7 @@ async function ensureProjectMappingsTable() {
     )
   `);
   await client.$queryRawUnsafe(`
-    INSERT INTO project_mappings (id, match_type, match_value, project_name)
+    INSERT INTO "${schema}".project_mappings (id, match_type, match_value, project_name)
     VALUES
       (gen_random_uuid(), 'item_type', 'uid', 'Reto Hub'),
       (gen_random_uuid(), 'item_type', 'wepay', 'Reto Hub')
@@ -50,9 +64,10 @@ async function loadProjectMappings(): Promise<Map<string, string>> {
   try {
     await ensureProjectMappingsTable();
     const client = getAppClient();
+    const schema = await getAppSchema();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const rows: any[] = await client.$queryRawUnsafe(
-      `SELECT match_type, match_value, project_name FROM project_mappings`
+      `SELECT match_type, match_value, project_name FROM "${schema}".project_mappings`
     );
     const map = new Map<string, string>();
     for (const r of rows) {
