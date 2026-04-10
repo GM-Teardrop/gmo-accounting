@@ -31,7 +31,9 @@ const sections: NavSection[] = [
   },
   {
     title: "Reports",
-    links: [],
+    links: [
+      { href: "/reports/sales-breakdown", label: "Sales Breakdown", icon: FileBarChart },
+    ],
   },
   {
     links: [

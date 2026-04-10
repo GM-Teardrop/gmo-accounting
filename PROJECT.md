@@ -56,11 +56,15 @@ app/
 │   │   ├── page.tsx            # Dashboard (summary from gmo-gateway)
 │   │   ├── transactions/page.tsx # Payment Gateway report
 │   │   ├── retohub-api/page.tsx  # Retohub API report
+│   │   ├── retohub-vendor/page.tsx # Retohub Vendor report
+│   │   ├── reports/sales-breakdown/page.tsx # Sales Breakdown report (item-level)
 │   │   ├── setup/page.tsx      # First-time DB setup / import
 │   │   ├── settings/page.tsx   # Connection status, export/import config
 │   │   ├── api/summary/        # Dashboard summary endpoint
 │   │   ├── api/transactions/   # Payment Gateway data endpoint
 │   │   ├── api/retohub-api/    # Retohub API data endpoint
+│   │   ├── api/retohub-vendor/ # Retohub Vendor data endpoint
+│   │   ├── api/reports/sales-breakdown/ # Sales Breakdown data endpoint
 │   │   └── api/config/         # Config save/export/import/status endpoints
 │   ├── lib/
 │   │   ├── crypto.ts           # AES-256-GCM + PBKDF2 + machine key
@@ -73,6 +77,7 @@ app/
 │   │       ├── gmo-gateway.ts  # GMO Gateway raw SQL queries
 │   │       ├── retohub-api.ts  # Retohub API raw SQL queries
 │   │       ├── retohub-vendor.ts # Retohub Vendor queries
+│   │       ├── retohub-api-items.ts # Sales Breakdown queries (item-level)
 │   │       ├── app.ts          # Memo queries
 │   │       └── unified.ts      # Summary aggregation (gmo-gateway primary)
 │   └── proxy.ts                # Next 16 proxy (replaces middleware)
@@ -107,6 +112,18 @@ app/
 - **Columns:** Report Date, Reto Payment Id, Payment Id (GMO UUID from paymentqrcode), Paid Date, Created, Amount, Fee, Discount, Status, Gateway, Method, Note
 - **Filters:** Gateway (item type), Status (default: paid), Date range, Search
 - **Summary:** Total Amount + Payment count (filtered results only)
+
+### Sales Breakdown Report (`/reports/sales-breakdown`)
+- **Data source:** `retohub-api` DB, queried at **TransactionItem level** (not Payment level)
+- **Queries:** Raw SQL via `$queryRawUnsafe`
+- **Tables:** `account_v2_transactionitem` JOIN `account_v2_transaction` JOIN `account_v2_payment`
+- **Item categories:**
+  - Escrow (express, middleman, rav) — platform as intermediary between buyer & seller
+  - 3rd-party (kabasakal, wepay, uid) — official store, external API fulfillment
+  - Other (dbsync)
+- **Financial columns:** GMV (base_amount + reto_fee), Commission (reto_fee), Seller Payout (base_amount), Payment Fee (per payment, deduplicated)
+- **Filters:** Category, Item Type, Payment Status (default: paid), Date range, Search
+- **Summary:** GMV, Commission, Payment Fees, Platform Revenue, Seller Payout, Item count
 
 ### Dashboard (`/`)
 - **Data source:** gmo-gateway only (primary source of truth for received amounts)
@@ -176,3 +193,4 @@ See `app/package.json`. Key: next, react, @prisma/client, prisma, recharts, zod,
 - 2026-04-08: Renamed Transactions→Payments→Payment Gateway; added Service filter (merchant name).
 - 2026-04-09: Added Retohub API report with Payment Id (GMO UUID from paymentqrcode), raw SQL, timezone-aware filtering.
 - 2026-04-09: Fix retohub-api timezone: timestamptz needs single AT TIME ZONE conversion (not double like gmo-gateway).
+- 2026-04-10: Added Sales Breakdown report (item-level: escrow/3rd-party categories, GMV, commission, seller payout, payment fees).

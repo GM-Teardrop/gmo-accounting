@@ -134,9 +134,9 @@ ORDER BY p.paid_date DESC NULLS LAST, ti.id
 ---
 
 ## Implementation Steps
-- [ ] 1. Create DB query function `app/src/lib/db/retohub-api-items.ts`
-- [ ] 2. Create API route `app/src/app/api/reports/sales-breakdown/route.ts`
-- [ ] 3. Create page `app/src/app/reports/sales-breakdown/page.tsx`
-- [ ] 4. Add to nav under Reports section
-- [ ] 5. Update PROJECT.md
+- [x] 1. Create DB query function `app/src/lib/db/retohub-api-items.ts`
+- [x] 2. Create API route `app/src/app/api/reports/sales-breakdown/route.ts`
+- [x] 3. Create page `app/src/app/reports/sales-breakdown/page.tsx`
+- [x] 4. Add to nav under Reports section
+- [x] 5. Update PROJECT.md
 - [ ] 6. Commit
