@@ -31,6 +31,7 @@ interface SalesItem {
 }
 
 interface Summary {
+  grossReceived: number;
   gmv: number;
   totalCommission: number;
   totalPaymentFees: number;
@@ -81,7 +82,7 @@ export default function SalesBreakdownPage() {
   useConfigCheck();
 
   const [data, setData] = useState<SalesItem[]>([]);
-  const [summary, setSummary] = useState<Summary>({ gmv: 0, totalCommission: 0, totalPaymentFees: 0, platformRevenue: 0, sellerPayout: 0, itemCount: 0 });
+  const [summary, setSummary] = useState<Summary>({ grossReceived: 0, gmv: 0, totalCommission: 0, totalPaymentFees: 0, platformRevenue: 0, sellerPayout: 0, itemCount: 0 });
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -167,6 +168,7 @@ export default function SalesBreakdownPage() {
       {/* Summary bar */}
       <div className="flex flex-wrap gap-3 mb-4">
         {[
+          { label: "Gross Received", value: summary.grossReceived },
           { label: "GMV", value: summary.gmv },
           { label: "Commission", value: summary.totalCommission },
           { label: "Payment Fees", value: summary.totalPaymentFees },

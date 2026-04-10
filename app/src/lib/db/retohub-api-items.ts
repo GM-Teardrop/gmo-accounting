@@ -38,6 +38,7 @@ export interface SalesBreakdownItem {
 }
 
 export interface SalesBreakdownSummary {
+  grossReceived: number;
   gmv: number;
   totalCommission: number;
   totalPaymentFees: number;
@@ -171,6 +172,7 @@ export function computeSalesBreakdownSummary(
   }
 
   return {
+    grossReceived: gmv + totalPaymentFees,
     gmv,
     totalCommission,
     totalPaymentFees,
