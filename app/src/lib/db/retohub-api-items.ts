@@ -19,6 +19,10 @@ const ESCROW_TYPES = new Set(["express", "middleman", "rav", "dbsync"]);
 // Load project mappings from app DB (cached per request batch)
 let _projectMappingsCache: Map<string, string> | null = null;
 
+export function clearProjectMappingsCache() {
+  _projectMappingsCache = null;
+}
+
 async function loadProjectMappings(): Promise<Map<string, string>> {
   if (_projectMappingsCache) return _projectMappingsCache;
   const appClient = getAppClient();
