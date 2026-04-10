@@ -6,9 +6,9 @@ import { Trash2, Plus } from "lucide-react";
 
 interface Mapping {
   id: string;
-  match_type: string;
-  match_value: string;
-  project_name: string;
+  matchType: string;
+  matchValue: string;
+  projectName: string;
 }
 
 export default function ProjectMappingsPage() {
@@ -161,10 +161,10 @@ export default function ProjectMappingsPage() {
               mappings.map((m) => (
                 <tr key={m.id} className="border-b border-gray-800/50 hover:bg-gray-800/30">
                   <td className="px-4 py-3">
-                    <span className="px-2 py-0.5 rounded text-xs bg-gray-700 text-gray-300">{m.match_type}</span>
+                    <span className="px-2 py-0.5 rounded text-xs bg-gray-700 text-gray-300">{m.matchType}</span>
                   </td>
-                  <td className="px-4 py-3 text-gray-200">{m.match_value}</td>
-                  <td className="px-4 py-3 text-gray-200 font-medium">{m.project_name}</td>
+                  <td className="px-4 py-3 text-gray-200">{m.matchValue}</td>
+                  <td className="px-4 py-3 text-gray-200 font-medium">{m.projectName}</td>
                   <td className="px-4 py-3">
                     <button
                       onClick={() => handleDelete(m.id)}

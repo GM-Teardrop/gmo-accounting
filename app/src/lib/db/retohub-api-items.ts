@@ -1,5 +1,7 @@
-import { getRetohubApiClient, getAppClient } from "./clients";
+import { getRetohubApiClient } from "./clients";
 import type { TimeMode } from "../types";
+import fs from "fs";
+import path from "path";
 
 // Item type → category mapping
 const ITEM_CATEGORY: Record<string, string> = {
@@ -16,70 +18,61 @@ const ITEM_CATEGORY: Record<string, string> = {
 // Escrow types have actual seller payouts; 3rd-party types do not
 const ESCROW_TYPES = new Set(["express", "middleman", "rav", "dbsync"]);
 
-// Load project mappings from app DB (cached per request batch)
+// Project mappings stored as local JSON file (no DB DDL permissions needed)
+const MAPPINGS_PATH = path.join(process.cwd(), "config", "project-mappings.json");
+
+export interface ProjectMappingEntry {
+  id: string;
+  matchType: string;
+  matchValue: string;
+  projectName: string;
+}
+
+function readMappingsFile(): ProjectMappingEntry[] {
+  try {
+    if (!fs.existsSync(MAPPINGS_PATH)) {
+      // Seed defaults on first access
+      const defaults: ProjectMappingEntry[] = [
+        { id: crypto.randomUUID(), matchType: "item_type", matchValue: "uid", projectName: "Reto Hub" },
+        { id: crypto.randomUUID(), matchType: "item_type", matchValue: "wepay", projectName: "Reto Hub" },
+      ];
+      const dir = path.dirname(MAPPINGS_PATH);
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(MAPPINGS_PATH, JSON.stringify(defaults, null, 2));
+      return defaults;
+    }
+    return JSON.parse(fs.readFileSync(MAPPINGS_PATH, "utf-8"));
+  } catch {
+    return [];
+  }
+}
+
+export function writeMappingsFile(entries: ProjectMappingEntry[]): void {
+  const dir = path.dirname(MAPPINGS_PATH);
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(MAPPINGS_PATH, JSON.stringify(entries, null, 2));
+  _projectMappingsCache = null; // clear cache
+}
+
+export function getProjectMappings(): ProjectMappingEntry[] {
+  return readMappingsFile();
+}
+
 let _projectMappingsCache: Map<string, string> | null = null;
 
 export function clearProjectMappingsCache() {
   _projectMappingsCache = null;
 }
 
-// Find the schema where app tables live (same schema as memos table)
-let _appSchema: string | null = null;
-
-export async function getAppSchema(): Promise<string> {
-  if (_appSchema) return _appSchema;
-  const client = getAppClient();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const rows: any[] = await client.$queryRawUnsafe(
-    `SELECT schemaname FROM pg_tables WHERE tablename = 'memos' LIMIT 1`
-  );
-  _appSchema = rows[0]?.schemaname ?? "public";
-  return _appSchema;
-}
-
-export async function ensureProjectMappingsTable() {
-  const client = getAppClient();
-  const schema = await getAppSchema();
-  await client.$queryRawUnsafe(`
-    CREATE TABLE IF NOT EXISTS "${schema}".project_mappings (
-      id TEXT NOT NULL DEFAULT gen_random_uuid(),
-      match_type TEXT NOT NULL,
-      match_value TEXT NOT NULL,
-      project_name TEXT NOT NULL,
-      CONSTRAINT project_mappings_pkey PRIMARY KEY (id),
-      CONSTRAINT project_mappings_match_type_match_value_key UNIQUE (match_type, match_value)
-    )
-  `);
-  await client.$queryRawUnsafe(`
-    INSERT INTO "${schema}".project_mappings (id, match_type, match_value, project_name)
-    VALUES
-      (gen_random_uuid(), 'item_type', 'uid', 'Reto Hub'),
-      (gen_random_uuid(), 'item_type', 'wepay', 'Reto Hub')
-    ON CONFLICT (match_type, match_value) DO NOTHING
-  `);
-}
-
 async function loadProjectMappings(): Promise<Map<string, string>> {
   if (_projectMappingsCache) return _projectMappingsCache;
-  try {
-    await ensureProjectMappingsTable();
-    const client = getAppClient();
-    const schema = await getAppSchema();
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const rows: any[] = await client.$queryRawUnsafe(
-      `SELECT match_type, match_value, project_name FROM "${schema}".project_mappings`
-    );
-    const map = new Map<string, string>();
-    for (const r of rows) {
-      map.set(`${r.match_type}:${r.match_value}`, r.project_name);
-    }
-    _projectMappingsCache = map;
-    return map;
-  } catch {
-    // If app DB is unavailable, return empty mappings
-    _projectMappingsCache = new Map();
-    return _projectMappingsCache;
+  const entries = readMappingsFile();
+  const map = new Map<string, string>();
+  for (const e of entries) {
+    map.set(`${e.matchType}:${e.matchValue}`, e.projectName);
   }
+  _projectMappingsCache = map;
+  return map;
 }
 
 function resolveProject(
