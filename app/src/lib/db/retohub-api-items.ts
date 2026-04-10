@@ -3,15 +3,18 @@ import type { TimeMode } from "../types";
 
 // Item type → category mapping
 const ITEM_CATEGORY: Record<string, string> = {
-  express: "escrow",
   middleman: "escrow",
   rav: "escrow",
+  express: "direct",
   kabasakal: "3rd-party",
   wepay: "3rd-party",
   uid: "3rd-party",
   dbsync: "other",
   official: "3rd-party",
 };
+
+// Only escrow types have actual seller payouts
+const ESCROW_TYPES = new Set(["middleman", "rav"]);
 
 export interface SalesBreakdownItem {
   id: number;
@@ -20,6 +23,7 @@ export interface SalesBreakdownItem {
   baseAmount: number;
   retoFee: number;
   gmv: number;
+  sellerPayout: number;
   quantity: number;
   itemStatus: string;
   itemDisplayId: string | null;
@@ -130,6 +134,7 @@ export async function fetchSalesBreakdownItems(
       baseAmount,
       retoFee,
       gmv: baseAmount + retoFee,
+      sellerPayout: ESCROW_TYPES.has(type) ? baseAmount : 0,
       quantity: Number(r.quantity ?? 1),
       itemStatus: r.item_status ?? "unknown",
       itemDisplayId: r.transaction_item_display_id ?? null,
@@ -163,7 +168,7 @@ export function computeSalesBreakdownSummary(
   for (const item of items) {
     gmv += item.gmv;
     totalCommission += item.retoFee;
-    sellerPayout += item.baseAmount;
+    sellerPayout += item.sellerPayout;
 
     if (!seenPaymentIds.has(item.paymentId)) {
       seenPaymentIds.add(item.paymentId);

@@ -13,6 +13,7 @@ interface SalesItem {
   baseAmount: number;
   retoFee: number;
   gmv: number;
+  sellerPayout: number;
   quantity: number;
   itemStatus: string;
   itemDisplayId: string | null;
@@ -67,12 +68,13 @@ const ITEM_STATUS_COLORS: Record<string, string> = {
 
 const CATEGORY_COLORS: Record<string, string> = {
   escrow: "bg-purple-900/50 text-purple-300",
+  direct: "bg-teal-900/50 text-teal-300",
   "3rd-party": "bg-orange-900/50 text-orange-300",
   other: "bg-gray-700/50 text-gray-400",
 };
 
 const ALL_ITEM_TYPES = ["express", "middleman", "rav", "kabasakal", "wepay", "uid", "dbsync"];
-const ALL_CATEGORIES = ["escrow", "3rd-party", "other"];
+const ALL_CATEGORIES = ["escrow", "direct", "3rd-party", "other"];
 
 function formatAmount(n: number): string {
   return n.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -340,7 +342,7 @@ export default function SalesBreakdownPage() {
                       <td className="px-4 py-2 text-gray-300">{item.type}</td>
                       <td className="px-4 py-2 text-right font-mono text-gray-200">{formatAmount(item.gmv)}</td>
                       <td className="px-4 py-2 text-right font-mono text-gray-400">{formatAmount(item.retoFee)}</td>
-                      <td className="px-4 py-2 text-right font-mono text-gray-200">{formatAmount(item.baseAmount)}</td>
+                      <td className="px-4 py-2 text-right font-mono text-gray-200">{item.sellerPayout > 0 ? formatAmount(item.sellerPayout) : "—"}</td>
                       {/* Payment fee: only on first row */}
                       {idx === 0 ? (
                         <td rowSpan={itemCount} className="px-4 py-3 text-right font-mono text-gray-500 align-top">
