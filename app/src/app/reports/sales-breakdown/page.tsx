@@ -74,7 +74,7 @@ const CATEGORY_COLORS: Record<string, string> = {
 };
 
 const ALL_ITEM_TYPES = ["express", "middleman", "rav", "kabasakal", "wepay", "uid", "dbsync"];
-const ALL_CATEGORIES = ["escrow", "direct", "3rd-party", "other"];
+const ALL_CATEGORIES = ["escrow", "3rd-party"];
 
 function formatAmount(n: number): string {
   return n.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });

@@ -5,10 +5,8 @@ Only middleman and rav are escrow (platform holds funds for seller).
 All other types (express, kabasakal, wepay, uid, dbsync) have seller payout = 0.
 
 ## Categories updated
-- escrow: middleman, rav
-- direct: express
-- 3rd-party: kabasakal, wepay, uid, official
-- other: dbsync
+- escrow: express, middleman, rav, dbsync (seller payout applies)
+- 3rd-party: kabasakal, wepay, uid, official (seller payout = 0)
 
 ## Steps
 - [x] Update ITEM_CATEGORY and add ESCROW_TYPES in retohub-api-items.ts

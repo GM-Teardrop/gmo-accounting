@@ -3,18 +3,18 @@ import type { TimeMode } from "../types";
 
 // Item type → category mapping
 const ITEM_CATEGORY: Record<string, string> = {
+  express: "escrow",
   middleman: "escrow",
   rav: "escrow",
-  express: "direct",
+  dbsync: "escrow",
   kabasakal: "3rd-party",
   wepay: "3rd-party",
   uid: "3rd-party",
-  dbsync: "other",
   official: "3rd-party",
 };
 
-// Only escrow types have actual seller payouts
-const ESCROW_TYPES = new Set(["middleman", "rav"]);
+// Escrow types have actual seller payouts; 3rd-party types do not
+const ESCROW_TYPES = new Set(["express", "middleman", "rav", "dbsync"]);
 
 export interface SalesBreakdownItem {
   id: number;
