@@ -35,6 +35,7 @@ function readMappingsFile(): ProjectMappingEntry[] {
       const defaults: ProjectMappingEntry[] = [
         { id: crypto.randomUUID(), matchType: "item_type", matchValue: "uid", projectName: "Reto Hub" },
         { id: crypto.randomUUID(), matchType: "item_type", matchValue: "wepay", projectName: "Reto Hub" },
+        { id: crypto.randomUUID(), matchType: "game_name", matchValue: "I LOVE BURGER", projectName: "I Love Burger" },
       ];
       const dir = path.dirname(MAPPINGS_PATH);
       if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
@@ -84,12 +85,17 @@ function resolveProject(
   // 1. Check item_type override
   const typeOverride = mappings.get(`item_type:${type}`);
   if (typeOverride) return typeOverride;
-  // 2. Check store_name override
+  // 2. Check game_name override
+  if (gameName) {
+    const gameOverride = mappings.get(`game_name:${gameName}`);
+    if (gameOverride) return gameOverride;
+  }
+  // 3. Check store_name override
   if (storeName) {
     const storeOverride = mappings.get(`store_name:${storeName}`);
     if (storeOverride) return storeOverride;
   }
-  // 3. Fall back: escrow → game name, official → store name
+  // 4. Fall back: escrow → game name, official → store name
   if (ESCROW_TYPES.has(type) && gameName) return gameName;
   if (storeName) return storeName;
   return "Other";
