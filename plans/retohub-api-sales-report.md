@@ -36,14 +36,35 @@ Items from official stores (`item.group.store`). No `dynamic_item`. Platform tak
 |------|-------------|-------|
 | **dbsync** | Database sync delivery | `dynamic_item.item_type == 'db_sync'` |
 
-### Financial Breakdown Per Item
+### Financial Structure
 
-| Field | Meaning |
-|-------|---------|
-| `TransactionItem.base_amount` | Item price without fee (what seller gets) |
-| `TransactionItem.reto_fee` | Platform commission (`total_price - price`) |
-| GMV (buyer pays) | `base_amount + reto_fee` |
-| `Payment.payment_fee` | Buyer's payment processing fee (shared across all items in payment) |
+```
+Payment (1 per checkout)
+├─ payment_fee          → charged to buyer once, platform keeps this
+├─ base_amount_discount → discount on items
+├─ payment_fee_discount → discount on fee
+│
+├─ Transaction A (seller 1)
+│  ├─ TransactionItem 1: base_amount (seller gets) + reto_fee (platform gets)
+│  └─ TransactionItem 2: base_amount + reto_fee
+│
+└─ Transaction B (seller 2)
+   └─ TransactionItem 3: base_amount + reto_fee
+```
+
+| Level | Field | Who gets it |
+|-------|-------|-------------|
+| **Item** | `ti.base_amount` | Seller |
+| **Item** | `ti.reto_fee` | Platform (commission) |
+| **Payment** | `p.payment_fee` | Platform (processing fee, once per checkout) |
+| **Payment** | `p.base_amount_discount` | Buyer (discount on items) |
+| **Payment** | `p.payment_fee_discount` | Buyer (discount on fee) |
+
+**Buyer total** = `SUM(ti.base_amount + ti.reto_fee)` + `p.payment_fee` - discounts
+**Platform earns** = `SUM(ti.reto_fee)` + `p.payment_fee` - `p.payment_fee_discount`
+**Sellers receive** = `SUM(ti.base_amount)` (per seller)
+
+Note: `payment_fee` belongs to the Payment level (1 per checkout), not per item. In the item-level table, show it on the first item row of each payment to avoid double-counting.
 
 ### Duplicate Warning
 - **uid** items in retohub-api = `partner_transactions` in retohub-vendor (same money, two records)
@@ -79,12 +100,13 @@ ORDER BY p.paid_date DESC NULLS LAST, ti.id
 ```
 
 ### Summary Bar
-| Metric | Calculation |
-|--------|-------------|
-| **GMV** | `SUM(ti.base_amount + ti.reto_fee)` — total buyer pays for items |
-| **Platform Fee** | `SUM(ti.reto_fee)` — commission earned |
-| **Seller Payout** | `SUM(ti.base_amount)` — what sellers receive |
-| **Items** | `COUNT(ti.id)` |
+| Metric | Calculation | Notes |
+|--------|-------------|-------|
+| **GMV** | `SUM(ti.base_amount + ti.reto_fee)` | Total item value (before payment fee) |
+| **Payment Fees** | `SUM(DISTINCT p.payment_fee)` | Once per payment, deduplicated |
+| **Platform Revenue** | `SUM(ti.reto_fee)` + payment fees | Commission + processing |
+| **Seller Payout** | `SUM(ti.base_amount)` | What sellers receive |
+| **Items** | `COUNT(ti.id)` | |
 
 ### Table Columns
 | Column | Source | Notes |
@@ -93,9 +115,10 @@ ORDER BY p.paid_date DESC NULLS LAST, ti.id
 | Payment Id | `p.payment_display_id` | Buyer's checkout |
 | Category | derived from `ti.type` | Escrow / 3rd-party / Other |
 | Item Type | `ti.type` | express, middleman, uid, etc. |
-| GMV | `base_amount + reto_fee` | Total buyer paid for this item |
-| Platform Fee | `ti.reto_fee` | Commission |
+| GMV | `base_amount + reto_fee` | Item price buyer paid |
+| Commission | `ti.reto_fee` | Platform commission on this item |
 | Seller Payout | `ti.base_amount` | What seller gets |
+| Payment Fee | `p.payment_fee` | Show only on first item row per payment |
 | Qty | `ti.quantity` | |
 | Item Status | `ti.status` | waiting/delivery/sent/received/cancel |
 | Payment Status | `p.status` | paid/pending/canceled |
