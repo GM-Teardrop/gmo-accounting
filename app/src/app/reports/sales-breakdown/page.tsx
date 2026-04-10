@@ -146,8 +146,16 @@ export default function SalesBreakdownPage() {
     setPage(1);
   }
 
-  // Track which payment IDs have already shown their payment fee
-  const seenPaymentIds = new Set<number>();
+  // Group items by paymentId for grouped row display
+  const groupedByPayment = data.reduce<{ paymentId: number; items: SalesItem[] }[]>((acc, item) => {
+    const last = acc[acc.length - 1];
+    if (last && last.paymentId === item.paymentId) {
+      last.items.push(item);
+    } else {
+      acc.push({ paymentId: item.paymentId, items: [item] });
+    }
+    return acc;
+  }, []);
 
   return (
     <div>
@@ -267,6 +275,7 @@ export default function SalesBreakdownPage() {
               <tr className="border-b border-gray-800 text-gray-400 text-left">
                 <th className="px-4 py-3 font-medium">Report Date</th>
                 <th className="px-4 py-3 font-medium">Payment Id</th>
+                <th className="px-4 py-3 font-medium">Transaction Id</th>
                 <th className="px-4 py-3 font-medium">Category</th>
                 <th className="px-4 py-3 font-medium">Type</th>
                 <th className="px-4 py-3 font-medium text-right">GMV</th>
@@ -283,58 +292,82 @@ export default function SalesBreakdownPage() {
               {loading ? (
                 Array.from({ length: 10 }).map((_, i) => (
                   <tr key={i} className="border-b border-gray-800/50">
-                    {Array.from({ length: 12 }).map((_, j) => (
+                    {Array.from({ length: 13 }).map((_, j) => (
                       <td key={j} className="px-4 py-3">
                         <div className="h-4 bg-gray-800 rounded animate-pulse" />
                       </td>
                     ))}
                   </tr>
                 ))
-              ) : data.length === 0 ? (
+              ) : groupedByPayment.length === 0 ? (
                 <tr>
-                  <td colSpan={12} className="px-4 py-8 text-center text-gray-500">
+                  <td colSpan={13} className="px-4 py-8 text-center text-gray-500">
                     No items found
                   </td>
                 </tr>
               ) : (
-                data.map((item) => {
-                  const isFirstForPayment = !seenPaymentIds.has(item.paymentId);
-                  if (isFirstForPayment) seenPaymentIds.add(item.paymentId);
+                groupedByPayment.map((group) => {
+                  const first = group.items[0];
+                  const itemCount = group.items.length;
 
-                  return (
-                    <tr key={item.id} className="border-b border-gray-800/50 hover:bg-gray-800/30">
-                      <td className="px-4 py-3 text-gray-200 font-medium">
-                        {new Date(item.reportingDate).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" })}
+                  return group.items.map((item, idx) => (
+                    <tr
+                      key={item.id}
+                      className={`hover:bg-gray-800/30 ${
+                        idx === itemCount - 1 ? "border-b border-gray-800" : "border-b border-gray-800/20"
+                      }`}
+                    >
+                      {/* Payment-level cells: only render on first row, span all items */}
+                      {idx === 0 && (
+                        <>
+                          <td rowSpan={itemCount} className="px-4 py-3 text-gray-200 font-medium align-top">
+                            {new Date(first.reportingDate).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" })}
+                          </td>
+                          <td rowSpan={itemCount} className="px-4 py-3 font-mono text-xs text-gray-300 align-top">
+                            {first.paymentDisplayId ?? "—"}
+                          </td>
+                        </>
+                      )}
+                      {/* Item-level cells */}
+                      <td className="px-4 py-2 font-mono text-xs text-gray-400">
+                        {item.transactionDisplayId ?? String(item.transactionId)}
                       </td>
-                      <td className="px-4 py-3 font-mono text-xs text-gray-300">
-                        {item.paymentDisplayId ?? "—"}
-                      </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-2">
                         <span className={`px-2 py-0.5 rounded text-xs ${CATEGORY_COLORS[item.category] ?? "bg-gray-700 text-gray-300"}`}>
                           {item.category}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-gray-300">{item.type}</td>
-                      <td className="px-4 py-3 text-right font-mono text-gray-200">{formatAmount(item.gmv)}</td>
-                      <td className="px-4 py-3 text-right font-mono text-gray-400">{formatAmount(item.retoFee)}</td>
-                      <td className="px-4 py-3 text-right font-mono text-gray-200">{formatAmount(item.baseAmount)}</td>
-                      <td className="px-4 py-3 text-right font-mono text-gray-500">
-                        {isFirstForPayment && item.paymentFee > 0 ? formatAmount(item.paymentFee) : ""}
-                      </td>
-                      <td className="px-4 py-3 text-center text-gray-400">{item.quantity}</td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-2 text-gray-300">{item.type}</td>
+                      <td className="px-4 py-2 text-right font-mono text-gray-200">{formatAmount(item.gmv)}</td>
+                      <td className="px-4 py-2 text-right font-mono text-gray-400">{formatAmount(item.retoFee)}</td>
+                      <td className="px-4 py-2 text-right font-mono text-gray-200">{formatAmount(item.baseAmount)}</td>
+                      {/* Payment fee: only on first row */}
+                      {idx === 0 ? (
+                        <td rowSpan={itemCount} className="px-4 py-3 text-right font-mono text-gray-500 align-top">
+                          {first.paymentFee > 0 ? formatAmount(first.paymentFee) : ""}
+                        </td>
+                      ) : null}
+                      <td className="px-4 py-2 text-center text-gray-400">{item.quantity}</td>
+                      <td className="px-4 py-2">
                         <span className={`px-2 py-0.5 rounded text-xs ${ITEM_STATUS_COLORS[item.itemStatus] ?? "bg-gray-700 text-gray-300"}`}>
                           {item.itemStatus}
                         </span>
                       </td>
-                      <td className="px-4 py-3">
-                        <span className={`px-2 py-0.5 rounded text-xs ${STATUS_COLORS[item.paymentStatus] ?? "bg-gray-700 text-gray-300"}`}>
-                          {item.paymentStatus}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-gray-400">{item.paymentType ?? "—"}</td>
+                      {/* Payment status & method: only on first row */}
+                      {idx === 0 && (
+                        <>
+                          <td rowSpan={itemCount} className="px-4 py-3 align-top">
+                            <span className={`px-2 py-0.5 rounded text-xs ${STATUS_COLORS[first.paymentStatus] ?? "bg-gray-700 text-gray-300"}`}>
+                              {first.paymentStatus}
+                            </span>
+                          </td>
+                          <td rowSpan={itemCount} className="px-4 py-3 text-gray-400 align-top">
+                            {first.paymentType ?? "—"}
+                          </td>
+                        </>
+                      )}
                     </tr>
-                  );
+                  ));
                 })
               )}
             </tbody>
