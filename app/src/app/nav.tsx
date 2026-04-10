@@ -37,9 +37,10 @@ const sections: NavSection[] = [
     ],
   },
   {
+    title: "Settings",
     links: [
       { href: "/settings/project-mappings", label: "Project Mappings", icon: Map },
-      { href: "/settings", label: "Settings", icon: Settings },
+      { href: "/settings", label: "Connection", icon: Settings },
     ],
   },
 ];
