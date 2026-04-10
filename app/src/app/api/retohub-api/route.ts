@@ -25,7 +25,14 @@ export async function GET(request: NextRequest) {
     const search = searchParams.get("search");
     if (search) filter.search = search;
 
-    const transactions = await fetchRetohubApiTransactions(filter);
+    let transactions = await fetchRetohubApiTransactions(filter);
+
+    // Server-side gateway and method filters (so totals reflect all pages)
+    const gateway = searchParams.getAll("gateway");
+    if (gateway.length) transactions = transactions.filter((tx) => gateway.includes(tx.gateway));
+
+    const method = searchParams.getAll("method");
+    if (method.length) transactions = transactions.filter((tx) => method.includes(tx.paymentMethod));
 
     // Pagination
     const page = parseInt(searchParams.get("page") ?? "1", 10);

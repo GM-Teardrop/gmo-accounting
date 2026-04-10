@@ -59,6 +59,8 @@ export default function RetohubApiPage() {
   const [statusFilter, setStatusFilter] = useState<string[]>(["paid"]);
   const [gatewayFilter, setGatewayFilter] = useState<string[]>([]);
   const [availableGateways, setAvailableGateways] = useState<string[]>([]);
+  const [methodFilter, setMethodFilter] = useState<string[]>([]);
+  const [availableMethods, setAvailableMethods] = useState<string[]>([]);
   const [limit] = useState(50);
 
   // Date range + time mode
@@ -84,6 +86,8 @@ export default function RetohubApiPage() {
     params.set("mode", timeMode);
     if (search) params.set("search", search);
     statusFilter.forEach((s) => params.append("status", s));
+    gatewayFilter.forEach((g) => params.append("gateway", g));
+    methodFilter.forEach((m) => params.append("method", m));
 
     fetch(`/api/retohub-api?${params}`)
       .then((r) => r.json())
@@ -96,14 +100,16 @@ export default function RetohubApiPage() {
           setTotalAmount(res.totalAmount ?? 0);
           setTotalPages(res.totalPages);
           setError(null);
-          // Extract unique gateways
+          // Extract unique gateways and methods
           const gws = [...new Set(res.data.map((tx) => tx.gateway).filter(Boolean))].sort();
           setAvailableGateways((prev) => [...new Set([...prev, ...gws])].sort());
+          const methods = [...new Set(res.data.map((tx) => tx.paymentMethod).filter(Boolean))].sort();
+          setAvailableMethods((prev) => [...new Set([...prev, ...methods])].sort());
         }
       })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
-  }, [page, limit, search, statusFilter, dateFrom, dateTo, timeMode]);
+  }, [page, limit, search, statusFilter, gatewayFilter, methodFilter, dateFrom, dateTo, timeMode]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
@@ -111,11 +117,6 @@ export default function RetohubApiPage() {
     setter(arr.includes(val) ? arr.filter((v) => v !== val) : [...arr, val]);
     setPage(1);
   }
-
-  // Client-side gateway filter (retohub-api gateway is derived from item types)
-  const filteredData = gatewayFilter.length
-    ? data.filter((tx) => gatewayFilter.includes(tx.gateway))
-    : data;
 
   return (
     <div>
@@ -185,6 +186,25 @@ export default function RetohubApiPage() {
           </div>
         )}
 
+        {availableMethods.length > 0 && (
+          <div className="flex gap-1">
+            <span className="text-xs text-gray-500 self-center mr-1">Method:</span>
+            {availableMethods.map((m) => (
+              <button
+                key={m}
+                onClick={() => toggleFilter(methodFilter, m, setMethodFilter)}
+                className={`px-2.5 py-1 rounded text-xs transition-colors ${
+                  methodFilter.includes(m)
+                    ? "bg-blue-600 text-white"
+                    : "bg-gray-800 text-gray-400 hover:text-gray-200"
+                }`}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+        )}
+
         <div className="flex gap-1">
           <span className="text-xs text-gray-500 self-center mr-1">Status:</span>
           {["paid", "pending", "canceled"].map((s) => (
@@ -234,14 +254,14 @@ export default function RetohubApiPage() {
                     ))}
                   </tr>
                 ))
-              ) : filteredData.length === 0 ? (
+              ) : data.length === 0 ? (
                 <tr>
                   <td colSpan={12} className="px-4 py-8 text-center text-gray-500">
                     No payments found
                   </td>
                 </tr>
               ) : (
-                filteredData.map((tx) => (
+                data.map((tx) => (
                   <tr key={tx.id} className="border-b border-gray-800/50 hover:bg-gray-800/30">
                     <td className="px-4 py-3 text-gray-200 font-medium">
                       {tx.metadata?.reportingDate

@@ -9,4 +9,4 @@ Change default `methodFilter` from `["qr_code"]` to `[]` in `page.tsx` line 63.
 ## Steps
 - [x] Identify the issue — default filter excludes credit and credit_card
 - [x] Fix default methodFilter to empty array
-- [ ] Commit
+- [x] Commit
