@@ -77,7 +77,7 @@ app/
 │   │       ├── gmo-gateway.ts  # GMO Gateway raw SQL queries
 │   │       ├── retohub-api.ts  # Retohub API raw SQL queries
 │   │       ├── retohub-vendor.ts # Retohub Vendor queries
-│   │       ├── retohub-api-items.ts # Sales Breakdown queries (item-level)
+│   │       ├── retohub-api-items.ts # Sales Breakdown + Monthly Summary queries (item-level)
 │   │       ├── app.ts          # Memo queries
 │   │       └── unified.ts      # Summary aggregation (gmo-gateway primary)
 │   └── proxy.ts                # Next 16 proxy (replaces middleware)
@@ -127,9 +127,10 @@ app/
 
 ### Monthly Summary Report (`/reports/monthly-summary`)
 - **Data source:** `retohub-api` DB (same as Sales Breakdown), will add retohub-vendor later
-- **Aggregation:** Monthly, broken down by category (escrow / 3rd-party) → item type
+- **Aggregation:** Monthly, broken down by project → category → item type
+- **Project resolution:** mapping override (app DB `project_mappings`) > game name (escrow) / store name (official)
 - **Columns:** Gross Received, GMV, Commission, Payment Fees, Platform Revenue, Seller Payout, Items
-- **UI:** Expandable rows — month → category → type
+- **UI:** Expandable rows — month → project → category → type
 - **Grand total row** when multiple months shown
 
 ### Dashboard (`/`)
@@ -202,3 +203,4 @@ See `app/package.json`. Key: next, react, @prisma/client, prisma, recharts, zod,
 - 2026-04-09: Fix retohub-api timezone: timestamptz needs single AT TIME ZONE conversion (not double like gmo-gateway).
 - 2026-04-10: Added Sales Breakdown report (item-level: escrow/3rd-party categories, GMV, commission, seller payout, payment fees).
 - 2026-04-10: Added Monthly Summary report (monthly aggregation by category and item type).
+- 2026-04-10: Added project grouping: project_mappings table in app DB, SQL joins game_game + store_store, hierarchy: month → project → category → type.

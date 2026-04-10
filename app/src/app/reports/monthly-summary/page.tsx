@@ -23,6 +23,15 @@ interface SummaryCategory {
   types: SummaryType[];
 }
 
+interface SummaryProject {
+  project: string;
+  gmv: number;
+  commission: number;
+  sellerPayout: number;
+  itemCount: number;
+  categories: SummaryCategory[];
+}
+
 interface MonthRow {
   month: string;
   gmv: number;
@@ -32,7 +41,7 @@ interface MonthRow {
   sellerPayout: number;
   grossReceived: number;
   itemCount: number;
-  categories: SummaryCategory[];
+  projects: SummaryProject[];
 }
 
 interface ApiResponse {
@@ -201,48 +210,76 @@ export default function MonthlySummaryPage() {
                           <td className="px-4 py-3 text-right text-gray-300">{row.itemCount.toLocaleString()}</td>
                         </tr>
 
-                        {/* Category rows */}
-                        {monthExpanded && row.categories.map((cat) => {
-                          const catKey = `${row.month}:${cat.category}`;
-                          const catExpanded = expanded.has(catKey);
+                        {/* Project rows */}
+                        {monthExpanded && row.projects.map((proj) => {
+                          const projKey = `${row.month}:${proj.project}`;
+                          const projExpanded = expanded.has(projKey);
                           return (
-                            <Fragment key={catKey}>
+                            <Fragment key={projKey}>
                               <tr
                                 className="border-b border-gray-800/30 cursor-pointer hover:bg-gray-800/20"
-                                onClick={() => toggleExpand(catKey)}
+                                onClick={() => toggleExpand(projKey)}
                               >
-                                <td className="pl-10 pr-4 py-2.5">
+                                <td className="pl-10 pr-4 py-2.5 font-medium text-gray-200">
                                   <span className="inline-flex items-center gap-2">
-                                    {catExpanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-                                    <span className={`px-2 py-0.5 rounded text-xs ${CATEGORY_COLORS[cat.category] ?? "bg-gray-700 text-gray-300"}`}>
-                                      {cat.category}
-                                    </span>
+                                    {projExpanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                                    {proj.project}
                                   </span>
                                 </td>
-                                <td className="px-4 py-2.5 text-right font-mono text-gray-300">{formatAmount(cat.gmv)}</td>
-                                <td className="px-4 py-2.5 text-right font-mono text-gray-400">{formatAmount(cat.gmv)}</td>
-                                <td className="px-4 py-2.5 text-right font-mono text-gray-400">{formatAmount(cat.commission)}</td>
+                                <td className="px-4 py-2.5 text-right font-mono text-gray-300">{formatAmount(proj.gmv)}</td>
+                                <td className="px-4 py-2.5 text-right font-mono text-gray-300">{formatAmount(proj.gmv)}</td>
+                                <td className="px-4 py-2.5 text-right font-mono text-gray-400">{formatAmount(proj.commission)}</td>
                                 <td className="px-4 py-2.5"></td>
                                 <td className="px-4 py-2.5"></td>
-                                <td className="px-4 py-2.5 text-right font-mono text-gray-400">{formatAmount(cat.sellerPayout)}</td>
-                                <td className="px-4 py-2.5 text-right text-gray-400">{cat.itemCount.toLocaleString()}</td>
+                                <td className="px-4 py-2.5 text-right font-mono text-gray-400">{formatAmount(proj.sellerPayout)}</td>
+                                <td className="px-4 py-2.5 text-right text-gray-400">{proj.itemCount.toLocaleString()}</td>
                               </tr>
 
-                              {/* Type rows */}
-                              {catExpanded && cat.types.map((t) => (
-                                <tr key={`${catKey}:${t.type}`} className="border-b border-gray-800/10">
-                                  <td className="pl-16 pr-4 py-2 text-gray-500 text-xs">{t.type}</td>
-                                  <td className="px-4 py-2 text-right font-mono text-gray-500 text-xs">{formatAmount(t.gmv)}</td>
-                                  <td className="px-4 py-2 text-right font-mono text-gray-500 text-xs">{formatAmount(t.gmv)}</td>
-                                  <td className="px-4 py-2 text-right font-mono text-gray-500 text-xs">{formatAmount(t.commission)}</td>
-                                  <td className="px-4 py-2"></td>
-                                  <td className="px-4 py-2"></td>
-                                  <td className="px-4 py-2 text-right font-mono text-gray-500 text-xs">
-                                    {t.sellerPayout > 0 ? formatAmount(t.sellerPayout) : "—"}
-                                  </td>
-                                  <td className="px-4 py-2 text-right text-gray-500 text-xs">{t.itemCount.toLocaleString()}</td>
-                                </tr>
-                              ))}
+                              {/* Category rows */}
+                              {projExpanded && proj.categories.map((cat) => {
+                                const catKey = `${projKey}:${cat.category}`;
+                                const catExpanded = expanded.has(catKey);
+                                return (
+                                  <Fragment key={catKey}>
+                                    <tr
+                                      className="border-b border-gray-800/20 cursor-pointer hover:bg-gray-800/10"
+                                      onClick={() => toggleExpand(catKey)}
+                                    >
+                                      <td className="pl-16 pr-4 py-2">
+                                        <span className="inline-flex items-center gap-2">
+                                          {catExpanded ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
+                                          <span className={`px-2 py-0.5 rounded text-xs ${CATEGORY_COLORS[cat.category] ?? "bg-gray-700 text-gray-300"}`}>
+                                            {cat.category}
+                                          </span>
+                                        </span>
+                                      </td>
+                                      <td className="px-4 py-2 text-right font-mono text-gray-400 text-xs">{formatAmount(cat.gmv)}</td>
+                                      <td className="px-4 py-2 text-right font-mono text-gray-400 text-xs">{formatAmount(cat.gmv)}</td>
+                                      <td className="px-4 py-2 text-right font-mono text-gray-500 text-xs">{formatAmount(cat.commission)}</td>
+                                      <td className="px-4 py-2"></td>
+                                      <td className="px-4 py-2"></td>
+                                      <td className="px-4 py-2 text-right font-mono text-gray-500 text-xs">{formatAmount(cat.sellerPayout)}</td>
+                                      <td className="px-4 py-2 text-right text-gray-500 text-xs">{cat.itemCount.toLocaleString()}</td>
+                                    </tr>
+
+                                    {/* Type rows */}
+                                    {catExpanded && cat.types.map((t) => (
+                                      <tr key={`${catKey}:${t.type}`} className="border-b border-gray-800/10">
+                                        <td className="pl-24 pr-4 py-1.5 text-gray-600 text-xs">{t.type}</td>
+                                        <td className="px-4 py-1.5 text-right font-mono text-gray-600 text-xs">{formatAmount(t.gmv)}</td>
+                                        <td className="px-4 py-1.5 text-right font-mono text-gray-600 text-xs">{formatAmount(t.gmv)}</td>
+                                        <td className="px-4 py-1.5 text-right font-mono text-gray-600 text-xs">{formatAmount(t.commission)}</td>
+                                        <td className="px-4 py-1.5"></td>
+                                        <td className="px-4 py-1.5"></td>
+                                        <td className="px-4 py-1.5 text-right font-mono text-gray-600 text-xs">
+                                          {t.sellerPayout > 0 ? formatAmount(t.sellerPayout) : "—"}
+                                        </td>
+                                        <td className="px-4 py-1.5 text-right text-gray-600 text-xs">{t.itemCount.toLocaleString()}</td>
+                                      </tr>
+                                    ))}
+                                  </Fragment>
+                                );
+                              })}
                             </Fragment>
                           );
                         })}

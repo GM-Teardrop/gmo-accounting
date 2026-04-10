@@ -1,4 +1,4 @@
-import { getRetohubApiClient } from "./clients";
+import { getRetohubApiClient, getAppClient } from "./clients";
 import type { TimeMode } from "../types";
 
 // Item type → category mapping
@@ -16,10 +16,49 @@ const ITEM_CATEGORY: Record<string, string> = {
 // Escrow types have actual seller payouts; 3rd-party types do not
 const ESCROW_TYPES = new Set(["express", "middleman", "rav", "dbsync"]);
 
+// Load project mappings from app DB (cached per request batch)
+let _projectMappingsCache: Map<string, string> | null = null;
+
+async function loadProjectMappings(): Promise<Map<string, string>> {
+  if (_projectMappingsCache) return _projectMappingsCache;
+  const appClient = getAppClient();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rows: any[] = await appClient.$queryRawUnsafe(
+    `SELECT match_type, match_value, project_name FROM project_mappings`
+  );
+  const map = new Map<string, string>();
+  for (const r of rows) {
+    map.set(`${r.match_type}:${r.match_value}`, r.project_name);
+  }
+  _projectMappingsCache = map;
+  return map;
+}
+
+function resolveProject(
+  mappings: Map<string, string>,
+  type: string,
+  gameName: string | null,
+  storeName: string | null,
+): string {
+  // 1. Check item_type override
+  const typeOverride = mappings.get(`item_type:${type}`);
+  if (typeOverride) return typeOverride;
+  // 2. Check store_name override
+  if (storeName) {
+    const storeOverride = mappings.get(`store_name:${storeName}`);
+    if (storeOverride) return storeOverride;
+  }
+  // 3. Fall back: escrow → game name, official → store name
+  if (ESCROW_TYPES.has(type) && gameName) return gameName;
+  if (storeName) return storeName;
+  return "Other";
+}
+
 export interface SalesBreakdownItem {
   id: number;
   type: string;
   category: string;
+  project: string;
   baseAmount: number;
   retoFee: number;
   gmv: number;
@@ -81,10 +120,15 @@ export async function fetchSalesBreakdownItems(
       p.id AS payment_id, p.payment_display_id, p.status AS payment_status,
       p.payment_type, p.payment_fee, p.payment_fee_discount,
       p.paid_date, p.created_at,
-      ${reportDateExpr} AS reporting_date
+      ${reportDateExpr} AS reporting_date,
+      g.name AS game_name,
+      s.name AS store_name
     FROM account_v2_transactionitem ti
     JOIN account_v2_transaction t ON t.id = ti.transaction_id
     JOIN account_v2_payment p ON p.id = t.payment_id
+    LEFT JOIN product_dynamicitem di ON di.id = ti.dynamic_item_id
+    LEFT JOIN game_game g ON g.id = di.game_id
+    LEFT JOIN store_store s ON s.id = t.official_store_id
     WHERE 1=1
   `;
   const params: unknown[] = [];
@@ -123,6 +167,8 @@ export async function fetchSalesBreakdownItems(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const rows: any[] = await client.$queryRawUnsafe(sql, ...params);
 
+  const mappings = await loadProjectMappings();
+
   return rows.map((r): SalesBreakdownItem => {
     const baseAmount = Number(r.ti_base_amount ?? 0);
     const retoFee = Number(r.reto_fee ?? 0);
@@ -131,6 +177,7 @@ export async function fetchSalesBreakdownItems(
       id: Number(r.id),
       type,
       category: ITEM_CATEGORY[type] ?? "other",
+      project: resolveProject(mappings, type, r.game_name ?? null, r.store_name ?? null),
       baseAmount,
       retoFee,
       gmv: baseAmount + retoFee,
@@ -204,6 +251,15 @@ export interface MonthlySummaryCategory {
   types: MonthlySummaryType[];
 }
 
+export interface MonthlySummaryProject {
+  project: string;
+  gmv: number;
+  commission: number;
+  sellerPayout: number;
+  itemCount: number;
+  categories: MonthlySummaryCategory[];
+}
+
 export interface MonthlySummaryRow {
   month: string; // YYYY-MM
   gmv: number;
@@ -213,16 +269,39 @@ export interface MonthlySummaryRow {
   sellerPayout: number;
   grossReceived: number;
   itemCount: number;
-  categories: MonthlySummaryCategory[];
+  projects: MonthlySummaryProject[];
+}
+
+function aggregateGroup<T>(
+  items: SalesBreakdownItem[],
+  groupKey: (item: SalesBreakdownItem) => string,
+  buildChild: (key: string, groupItems: SalesBreakdownItem[]) => T,
+): { children: T[]; gmv: number; commission: number; sellerPayout: number; itemCount: number } {
+  const grouped = new Map<string, SalesBreakdownItem[]>();
+  for (const item of items) {
+    const key = groupKey(item);
+    const arr = grouped.get(key) ?? [];
+    arr.push(item);
+    grouped.set(key, arr);
+  }
+  let gmv = 0, commission = 0, sellerPayout = 0, itemCount = 0;
+  const children: T[] = [];
+  for (const [key, groupItems] of grouped) {
+    const child = buildChild(key, groupItems);
+    children.push(child);
+    for (const i of groupItems) {
+      gmv += i.gmv;
+      commission += i.retoFee;
+      sellerPayout += i.sellerPayout;
+    }
+    itemCount += groupItems.length;
+  }
+  return { children, gmv, commission, sellerPayout, itemCount };
 }
 
 export function computeMonthlySummary(items: SalesBreakdownItem[]): MonthlySummaryRow[] {
-  // Group by month → category → type
-  const monthMap = new Map<string, {
-    items: SalesBreakdownItem[];
-    seenPaymentIds: Set<number>;
-    paymentFees: number;
-  }>();
+  // Group by month, tracking payment fees (deduplicated per payment_id)
+  const monthMap = new Map<string, { items: SalesBreakdownItem[]; seenPaymentIds: Set<number>; paymentFees: number }>();
 
   for (const item of items) {
     const month = item.reportingDate?.slice(0, 7) ?? "unknown";
@@ -241,62 +320,53 @@ export function computeMonthlySummary(items: SalesBreakdownItem[]): MonthlySumma
   const rows: MonthlySummaryRow[] = [];
 
   for (const [month, { items: monthItems, paymentFees }] of monthMap) {
-    // Group by category
-    const catMap = new Map<string, SalesBreakdownItem[]>();
-    for (const item of monthItems) {
-      const arr = catMap.get(item.category) ?? [];
-      arr.push(item);
-      catMap.set(item.category, arr);
-    }
+    // Month → Project → Category → Type
+    const projectAgg = aggregateGroup(monthItems,
+      (item) => item.project,
+      (project, projItems) => {
+        const catAgg = aggregateGroup(projItems,
+          (item) => item.category,
+          (category, catItems) => {
+            const typeAgg = aggregateGroup(catItems,
+              (item) => item.type,
+              (type, typeItems) => {
+                let tGmv = 0, tComm = 0, tSP = 0;
+                for (const i of typeItems) { tGmv += i.gmv; tComm += i.retoFee; tSP += i.sellerPayout; }
+                return { type, gmv: tGmv, commission: tComm, sellerPayout: tSP, itemCount: typeItems.length } as MonthlySummaryType;
+              },
+            );
+            typeAgg.children.sort((a, b) => b.gmv - a.gmv);
+            return { category, gmv: catAgg.gmv, commission: catAgg.commission, sellerPayout: catAgg.sellerPayout, itemCount: catAgg.itemCount, types: typeAgg.children } as MonthlySummaryCategory;
+          },
+        );
+        catAgg.children.sort((a, b) => b.gmv - a.gmv);
+        return { project, gmv: projectAgg.gmv, commission: projectAgg.commission, sellerPayout: projectAgg.sellerPayout, itemCount: projectAgg.itemCount, categories: catAgg.children } as MonthlySummaryProject;
+      },
+    );
 
-    const categories: MonthlySummaryCategory[] = [];
-    let monthGmv = 0, monthCommission = 0, monthSellerPayout = 0, monthItemCount = 0;
+    // Recalculate project-level totals correctly
+    const projects = projectAgg.children.map((proj) => {
+      let pGmv = 0, pComm = 0, pSP = 0, pCount = 0;
+      for (const cat of proj.categories) { pGmv += cat.gmv; pComm += cat.commission; pSP += cat.sellerPayout; pCount += cat.itemCount; }
+      return { ...proj, gmv: pGmv, commission: pComm, sellerPayout: pSP, itemCount: pCount };
+    });
+    projects.sort((a, b) => b.gmv - a.gmv);
 
-    for (const [category, catItems] of catMap) {
-      // Group by type within category
-      const typeMap = new Map<string, SalesBreakdownItem[]>();
-      for (const item of catItems) {
-        const arr = typeMap.get(item.type) ?? [];
-        arr.push(item);
-        typeMap.set(item.type, arr);
-      }
+    const monthGmv = projects.reduce((s, p) => s + p.gmv, 0);
+    const monthCommission = projects.reduce((s, p) => s + p.commission, 0);
+    const monthSellerPayout = projects.reduce((s, p) => s + p.sellerPayout, 0);
+    const monthItemCount = projects.reduce((s, p) => s + p.itemCount, 0);
 
-      const types: MonthlySummaryType[] = [];
-      let catGmv = 0, catCommission = 0, catSellerPayout = 0, catItemCount = 0;
-
-      for (const [type, typeItems] of typeMap) {
-        let tGmv = 0, tCommission = 0, tSellerPayout = 0;
-        for (const i of typeItems) {
-          tGmv += i.gmv;
-          tCommission += i.retoFee;
-          tSellerPayout += i.sellerPayout;
-        }
-        types.push({ type, gmv: tGmv, commission: tCommission, sellerPayout: tSellerPayout, itemCount: typeItems.length });
-        catGmv += tGmv;
-        catCommission += tCommission;
-        catSellerPayout += tSellerPayout;
-        catItemCount += typeItems.length;
-      }
-
-      types.sort((a, b) => b.gmv - a.gmv);
-      categories.push({ category, gmv: catGmv, commission: catCommission, sellerPayout: catSellerPayout, itemCount: catItemCount, types });
-      monthGmv += catGmv;
-      monthCommission += catCommission;
-      monthSellerPayout += catSellerPayout;
-      monthItemCount += catItemCount;
-    }
-
-    categories.sort((a, b) => b.gmv - a.gmv);
     rows.push({
       month,
       gmv: monthGmv,
       commission: monthCommission,
-      paymentFees: paymentFees,
+      paymentFees,
       platformRevenue: monthCommission + paymentFees,
       sellerPayout: monthSellerPayout,
       grossReceived: monthGmv + paymentFees,
       itemCount: monthItemCount,
-      categories,
+      projects,
     });
   }
 

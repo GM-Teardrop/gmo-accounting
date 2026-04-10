@@ -23,3 +23,13 @@ model Memo {
 
   @@map("memos")
 }
+
+model ProjectMapping {
+  id           String  @id @default(uuid())
+  matchType    String  @map("match_type")   // "item_type" or "store_name"
+  matchValue   String  @map("match_value")  // e.g. "uid", "wepay", or a store name
+  projectName  String  @map("project_name") // e.g. "Reto Hub"
+
+  @@unique([matchType, matchValue])
+  @@map("project_mappings")
+}
