@@ -36,6 +36,7 @@ function readMappingsFile(): ProjectMappingEntry[] {
         { id: crypto.randomUUID(), matchType: "item_type", matchValue: "uid", projectName: "Reto Hub" },
         { id: crypto.randomUUID(), matchType: "item_type", matchValue: "wepay", projectName: "Reto Hub" },
         { id: crypto.randomUUID(), matchType: "game_name", matchValue: "I LOVE BURGER", projectName: "I Love Burger" },
+        { id: crypto.randomUUID(), matchType: "store_name", matchValue: "I LOVE BURGER", projectName: "I Love Burger" },
       ];
       const dir = path.dirname(MAPPINGS_PATH);
       if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });

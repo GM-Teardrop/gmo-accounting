@@ -1,0 +1,26 @@
+[
+  {
+    "id": "48b120f1-2213-4f99-b513-db0721cfb53e",
+    "matchType": "item_type",
+    "matchValue": "uid",
+    "projectName": "Reto Hub"
+  },
+  {
+    "id": "4a7cd907-9676-4e00-b0a6-1e2fc6e20ef3",
+    "matchType": "item_type",
+    "matchValue": "wepay",
+    "projectName": "Reto Hub"
+  },
+  {
+    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "matchType": "game_name",
+    "matchValue": "I LOVE BURGER",
+    "projectName": "I Love Burger"
+  },
+  {
+    "id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+    "matchType": "store_name",
+    "matchValue": "I LOVE BURGER",
+    "projectName": "I Love Burger"
+  }
+]
