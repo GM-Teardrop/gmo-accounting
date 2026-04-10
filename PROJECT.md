@@ -130,6 +130,21 @@ The same `reportDateExpr` is used in both `SELECT` (for display) and `WHERE` (fo
 
 **Default:** Last month, Bank mode (23:00-22:59 UTC+7), Status: paid only.
 
+## Cross-System Transaction Relations
+
+### retohub-api "uid" → retohub-vendor
+
+When a buyer on retohub-api purchases an item of type **uid**, retohub-api calls the retohub-vendor API to fulfill it. This creates a `partner_transaction` in retohub-vendor. The same transaction appears in both databases:
+
+| | retohub-api | retohub-vendor |
+|---|---|---|
+| **Table** | `account_v2_transactionitem` (type=uid) | `partner_transactions` |
+| **Linking key** | `TransactionItemUid.partner_tx_id` | `partner_transactions.partner_tx_id` |
+| **Gateway shown** | uid | wepay / catsnsoup / kabasakal |
+| **Amount** | Buyer pays (base + fee - discount) | Vendor receives (partner purchase amount) |
+
+**Important:** These are duplicates of the same underlying purchase. Do not sum retohub-api uid transactions with retohub-vendor transactions — that would double-count.
+
 ## Conventions
 
 - All DB credentials encrypted at rest (machine-key for local, password for portable)
