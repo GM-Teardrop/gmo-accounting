@@ -58,13 +58,17 @@ app/
 │   │   ├── retohub-api/page.tsx  # Retohub API report
 │   │   ├── retohub-vendor/page.tsx # Retohub Vendor report
 │   │   ├── reports/sales-breakdown/page.tsx # Sales Breakdown report (item-level)
+│   │   ├── reports/monthly-summary/page.tsx # Monthly Summary report
 │   │   ├── setup/page.tsx      # First-time DB setup / import
 │   │   ├── settings/page.tsx   # Connection status, export/import config
+│   │   ├── settings/project-mappings/page.tsx # Project Mappings UI
 │   │   ├── api/summary/        # Dashboard summary endpoint
 │   │   ├── api/transactions/   # Payment Gateway data endpoint
 │   │   ├── api/retohub-api/    # Retohub API data endpoint
 │   │   ├── api/retohub-vendor/ # Retohub Vendor data endpoint
 │   │   ├── api/reports/sales-breakdown/ # Sales Breakdown data endpoint
+│   │   ├── api/reports/monthly-summary/ # Monthly Summary data endpoint
+│   │   ├── api/project-mappings/ # Project Mappings CRUD API
 │   │   └── api/config/         # Config save/export/import/status endpoints
 │   ├── lib/
 │   │   ├── crypto.ts           # AES-256-GCM + PBKDF2 + machine key
@@ -87,7 +91,8 @@ app/
 │   ├── retohub-api.prisma      # Retohub API DB (readonly)
 │   └── retohub-vendor.prisma   # Retohub Vendor DB (readonly)
 ├── scripts/setup.ts            # CLI credential setup
-└── config/credentials.enc      # Encrypted local config (git-ignored)
+├── config/credentials.enc      # Encrypted local config (git-ignored)
+└── config/project-mappings.json # Project name mappings (local JSON)
 ```
 
 ## Reports
@@ -155,6 +160,83 @@ The same `reportDateExpr` is used in both `SELECT` (for display) and `WHERE` (fo
 
 **Default:** Last month, Bank mode (23:00-22:59 UTC+7), Status: paid only.
 
+## Business Logic — Item Types & Categories
+
+### Item Type Categories
+
+| Category | Types | Platform Role | Seller Payout |
+|----------|-------|---------------|---------------|
+| **Escrow** | express, middleman, rav, dbsync | Platform holds funds between buyer & seller | Yes (`base_amount`) |
+| **3rd-party** | kabasakal, wepay, uid | Official store items, fulfilled via external APIs | No (0) |
+
+### Item Type Details
+
+| Type | Category | Fulfillment | Source |
+|------|----------|-------------|--------|
+| **express** | Escrow | Instant code delivery (automated) | Individual sellers (`dynamic_item.owner`) |
+| **middleman** | Escrow | Manual delivery, buyer confirms receipt, funds released | Individual sellers |
+| **rav** | Escrow | RAV marketplace transfer (with idempotency & retries) | Individual sellers |
+| **dbsync** | Escrow | Database sync delivery | Individual sellers |
+| **kabasakal** | 3rd-party | Kabasakal API delivers e-pins | Official store (`product_brand`) |
+| **wepay** | 3rd-party | WePay API processes & delivers | Official store |
+| **uid** | 3rd-party | UID vendor API (→ retohub-vendor) | Official store. **DUPLICATE** — same tx in retohub-vendor |
+| **official** | 3rd-party | Generic official store item | Official store |
+
+### Financial Structure (per Payment)
+
+```
+Payment (1 per checkout)
+├─ payment_fee          → charged to buyer once, platform keeps this
+├─ base_amount_discount → discount on items
+├─ payment_fee_discount → discount on fee
+│
+├─ Transaction A (seller 1)
+│  ├─ TransactionItem: base_amount (seller gets) + reto_fee (platform gets)
+│  └─ TransactionItem: base_amount + reto_fee
+│
+└─ Transaction B (seller 2)
+   └─ TransactionItem: base_amount + reto_fee
+```
+
+| Who | Gets |
+|-----|------|
+| **Buyer pays** | `SUM(base_amount + reto_fee)` + `payment_fee` - discounts |
+| **Platform earns** | `SUM(reto_fee)` + `payment_fee` - `payment_fee_discount` |
+| **Seller receives** | `base_amount` per item (escrow types only; 3rd-party = 0) |
+
+### Project Mapping
+
+Reports group transactions by **project** (Month → Project → Category → Type). Project is resolved by priority:
+
+1. **item_type override** — e.g. `uid → "Reto Hub"`, `wepay → "Reto Hub"`
+2. **brand_name override** — e.g. `"I Love Burger" → "I Love Burger"` (from `product_brand.name` via `item → item_group → brand`)
+3. **game_name override** — e.g. `"I LOVE BURGER" → "I Love Burger"` (from `game_game.name` via `dynamic_item → game`)
+4. **Fallback** — brand name > game name > "Other"
+
+**Data sources for project name:**
+- Escrow items (express, middleman, rav, dbsync): `dynamic_item.game_id → game_game.name`
+- 3rd-party items (kabasakal, wepay, uid, official): `item.group_id → product_itemgroup.brand_id → product_brand.name`
+
+**SQL joins:**
+```sql
+LEFT JOIN product_dynamicitem di ON di.id = ti.dynamic_item_id
+LEFT JOIN game_game g ON g.id = di.game_id
+LEFT JOIN product_item pi2 ON pi2.id = ti.item_id
+LEFT JOIN product_itemgroup ig ON ig.id = pi2.group_id
+LEFT JOIN product_brand b ON b.id = ig.brand_id
+```
+
+**Mappings stored in:** `config/project-mappings.json` (local JSON file, editable via Settings → Project Mappings UI)
+
+### Current Mappings
+
+| Match Type | Match Value | Project Name |
+|------------|-------------|-------------|
+| item_type | uid | Reto Hub |
+| item_type | wepay | Reto Hub |
+| game_name | I LOVE BURGER | I Love Burger |
+| brand_name | I Love Burger | I Love Burger |
+
 ## Cross-System Transaction Relations
 
 ### retohub-api "uid" → retohub-vendor
@@ -177,7 +259,8 @@ When a buyer on retohub-api purchases an item of type **uid**, retohub-api calls
 - Next 16: uses `proxy.ts` instead of deprecated `middleware.ts`
 - gmo-gateway is the primary source of truth for received payment amounts
 - Other projects (retohub-api, retohub-vendor) make requests to the gateway — not separate payment sources
-- Sidebar nav uses grouped sections: "Data Sources" (single-source reports), "Reports" (multi-source reports, future)
+- Sidebar nav uses grouped sections: "Data Sources", "Reports", "Settings" (Connection + Project Mappings)
+- Project mappings stored in `config/project-mappings.json` (local JSON, no DB DDL needed)
 - Raw SQL used where Prisma has type mismatches (integer IDs, enum columns, timestamptz differences)
 - Summary totals count only `paid` status (not pending/failed/canceled)
 
@@ -203,4 +286,6 @@ See `app/package.json`. Key: next, react, @prisma/client, prisma, recharts, zod,
 - 2026-04-09: Fix retohub-api timezone: timestamptz needs single AT TIME ZONE conversion (not double like gmo-gateway).
 - 2026-04-10: Added Sales Breakdown report (item-level: escrow/3rd-party categories, GMV, commission, seller payout, payment fees).
 - 2026-04-10: Added Monthly Summary report (monthly aggregation by category and item type).
-- 2026-04-10: Added project grouping: project_mappings table in app DB, SQL joins game_game + store_store, hierarchy: month → project → category → type.
+- 2026-04-10: Added project grouping: SQL joins game_game + product_brand, hierarchy: month → project → category → type.
+- 2026-04-10: Project mappings stored in local JSON file (config/project-mappings.json), managed via Settings → Project Mappings UI.
+- 2026-04-10: Documented business logic: item categories, financial structure, project mapping resolution in PROJECT.md.
