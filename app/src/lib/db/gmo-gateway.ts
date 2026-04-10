@@ -49,9 +49,9 @@ export async function fetchGmoGatewayTransactions(
   // localbank: DATE((paid_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok') + INTERVAL '60 minutes') — 23:00+ = next day
   const mode = filter?.timeMode ?? "localbank";
   const reportDateExpr =
-    mode === "utc"   ? `DATE(t.paid_at)` :
-    mode === "local" ? `DATE(t.paid_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok')` :
-                       `DATE((t.paid_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok') + INTERVAL '60 minutes')`;
+    mode === "utc"   ? `DATE(COALESCE(t.paid_at, t.created_at))` :
+    mode === "local" ? `DATE(COALESCE(t.paid_at, t.created_at) AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok')` :
+                       `DATE((COALESCE(t.paid_at, t.created_at) AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok') + INTERVAL '60 minutes')`;
 
   let sql = `
     SELECT t.id, t.payment_type, t.payment_method, t.payment_gateway,
@@ -139,9 +139,9 @@ export async function fetchGmoGatewaySummary(dateRange?: DateRange, timeMode?: T
 
   const mode = timeMode ?? "localbank";
   const reportDateExpr =
-    mode === "utc"   ? `DATE(t.paid_at)` :
-    mode === "local" ? `DATE(t.paid_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok')` :
-                       `DATE((t.paid_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok') + INTERVAL '60 minutes')`;
+    mode === "utc"   ? `DATE(COALESCE(t.paid_at, t.created_at))` :
+    mode === "local" ? `DATE(COALESCE(t.paid_at, t.created_at) AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok')` :
+                       `DATE((COALESCE(t.paid_at, t.created_at) AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok') + INTERVAL '60 minutes')`;
 
   let sql = `
     SELECT t.id, t.status::text as status, t.payment_method, t.payment_gateway,

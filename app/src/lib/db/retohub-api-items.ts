@@ -64,9 +64,9 @@ export async function fetchSalesBreakdownItems(
   // retohub-api uses timestamptz — single AT TIME ZONE conversion
   const mode = filter?.timeMode ?? "localbank";
   const reportDateExpr =
-    mode === "utc"   ? `DATE(p.paid_date AT TIME ZONE 'UTC')` :
-    mode === "local" ? `DATE(p.paid_date AT TIME ZONE 'Asia/Bangkok')` :
-                       `DATE((p.paid_date AT TIME ZONE 'Asia/Bangkok') + INTERVAL '60 minutes')`;
+    mode === "utc"   ? `DATE(COALESCE(p.paid_date, p.created_at) AT TIME ZONE 'UTC')` :
+    mode === "local" ? `DATE(COALESCE(p.paid_date, p.created_at) AT TIME ZONE 'Asia/Bangkok')` :
+                       `DATE((COALESCE(p.paid_date, p.created_at) AT TIME ZONE 'Asia/Bangkok') + INTERVAL '60 minutes')`;
 
   let sql = `
     SELECT
