@@ -23,31 +23,35 @@ export function clearProjectMappingsCache() {
   _projectMappingsCache = null;
 }
 
+async function ensureProjectMappingsTable() {
+  const client = getAppClient();
+  // Create in the user's default schema (no explicit schema qualifier)
+  await client.$queryRawUnsafe(`
+    CREATE TABLE IF NOT EXISTS project_mappings (
+      id TEXT NOT NULL DEFAULT gen_random_uuid(),
+      match_type TEXT NOT NULL,
+      match_value TEXT NOT NULL,
+      project_name TEXT NOT NULL,
+      CONSTRAINT project_mappings_pkey PRIMARY KEY (id),
+      CONSTRAINT project_mappings_match_type_match_value_key UNIQUE (match_type, match_value)
+    )
+  `);
+  await client.$queryRawUnsafe(`
+    INSERT INTO project_mappings (id, match_type, match_value, project_name)
+    VALUES
+      (gen_random_uuid(), 'item_type', 'uid', 'Reto Hub'),
+      (gen_random_uuid(), 'item_type', 'wepay', 'Reto Hub')
+    ON CONFLICT (match_type, match_value) DO NOTHING
+  `);
+}
+
 async function loadProjectMappings(): Promise<Map<string, string>> {
   if (_projectMappingsCache) return _projectMappingsCache;
-  const appClient = getAppClient();
   try {
-    // Ensure table exists (auto-migrate)
-    await appClient.$queryRawUnsafe(`
-      CREATE TABLE IF NOT EXISTS "public"."project_mappings" (
-        "id" TEXT NOT NULL DEFAULT gen_random_uuid(),
-        "match_type" TEXT NOT NULL,
-        "match_value" TEXT NOT NULL,
-        "project_name" TEXT NOT NULL,
-        CONSTRAINT "project_mappings_pkey" PRIMARY KEY ("id"),
-        CONSTRAINT "project_mappings_match_type_match_value_key" UNIQUE ("match_type", "match_value")
-      )
-    `);
-    // Seed defaults
-    await appClient.$queryRawUnsafe(`
-      INSERT INTO "public"."project_mappings" ("id", "match_type", "match_value", "project_name")
-      VALUES
-        (gen_random_uuid(), 'item_type', 'uid', 'Reto Hub'),
-        (gen_random_uuid(), 'item_type', 'wepay', 'Reto Hub')
-      ON CONFLICT ("match_type", "match_value") DO NOTHING
-    `);
+    await ensureProjectMappingsTable();
+    const client = getAppClient();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const rows: any[] = await appClient.$queryRawUnsafe(
+    const rows: any[] = await client.$queryRawUnsafe(
       `SELECT match_type, match_value, project_name FROM project_mappings`
     );
     const map = new Map<string, string>();

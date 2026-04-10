@@ -2,17 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAppClient } from "@/lib/db/clients";
 import { clearProjectMappingsCache } from "@/lib/db/retohub-api-items";
 
-// Ensure table exists
+// Ensure table exists (no schema qualifier — uses user's default schema)
 async function ensureTable() {
   const client = getAppClient();
   await client.$queryRawUnsafe(`
-    CREATE TABLE IF NOT EXISTS "public"."project_mappings" (
-      "id" TEXT NOT NULL DEFAULT gen_random_uuid(),
-      "match_type" TEXT NOT NULL,
-      "match_value" TEXT NOT NULL,
-      "project_name" TEXT NOT NULL,
-      CONSTRAINT "project_mappings_pkey" PRIMARY KEY ("id"),
-      CONSTRAINT "project_mappings_match_type_match_value_key" UNIQUE ("match_type", "match_value")
+    CREATE TABLE IF NOT EXISTS project_mappings (
+      id TEXT NOT NULL DEFAULT gen_random_uuid(),
+      match_type TEXT NOT NULL,
+      match_value TEXT NOT NULL,
+      project_name TEXT NOT NULL,
+      CONSTRAINT project_mappings_pkey PRIMARY KEY (id),
+      CONSTRAINT project_mappings_match_type_match_value_key UNIQUE (match_type, match_value)
     )
   `);
 }
@@ -41,9 +41,9 @@ export async function POST(request: NextRequest) {
     }
     const client = getAppClient();
     await client.$queryRawUnsafe(
-      `INSERT INTO "public"."project_mappings" ("id", "match_type", "match_value", "project_name")
+      `INSERT INTO project_mappings (id, match_type, match_value, project_name)
        VALUES (gen_random_uuid(), $1, $2, $3)
-       ON CONFLICT ("match_type", "match_value") DO UPDATE SET "project_name" = $3`,
+       ON CONFLICT (match_type, match_value) DO UPDATE SET project_name = $3`,
       matchType, matchValue, projectName
     );
     clearProjectMappingsCache();
@@ -59,7 +59,7 @@ export async function DELETE(request: NextRequest) {
     const id = searchParams.get("id");
     if (!id) return NextResponse.json({ error: "id is required" }, { status: 400 });
     const client = getAppClient();
-    await client.$queryRawUnsafe(`DELETE FROM "public"."project_mappings" WHERE "id" = $1`, id);
+    await client.$queryRawUnsafe(`DELETE FROM project_mappings WHERE id = $1`, id);
     clearProjectMappingsCache();
     return NextResponse.json({ ok: true });
   } catch (e: unknown) {
