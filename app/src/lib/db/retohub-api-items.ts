@@ -36,7 +36,8 @@ function readMappingsFile(): ProjectMappingEntry[] {
         { id: crypto.randomUUID(), matchType: "item_type", matchValue: "uid", projectName: "Reto Hub" },
         { id: crypto.randomUUID(), matchType: "item_type", matchValue: "wepay", projectName: "Reto Hub" },
         { id: crypto.randomUUID(), matchType: "game_name", matchValue: "I LOVE BURGER", projectName: "I Love Burger" },
-        { id: crypto.randomUUID(), matchType: "store_name", matchValue: "I LOVE BURGER", projectName: "I Love Burger" },
+        { id: crypto.randomUUID(), matchType: "brand_name", matchValue: "I LOVE BURGER", projectName: "I Love Burger" },
+        { id: crypto.randomUUID(), matchType: "brand_name", matchValue: "Official Store", projectName: "I Love Burger" },
       ];
       const dir = path.dirname(MAPPINGS_PATH);
       if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
@@ -81,24 +82,24 @@ function resolveProject(
   mappings: Map<string, string>,
   type: string,
   gameName: string | null,
-  storeName: string | null,
+  brandName: string | null,
 ): string {
   // 1. Check item_type override
   const typeOverride = mappings.get(`item_type:${type}`);
   if (typeOverride) return typeOverride;
-  // 2. Check game_name override
+  // 2. Check brand_name override
+  if (brandName) {
+    const brandOverride = mappings.get(`brand_name:${brandName}`);
+    if (brandOverride) return brandOverride;
+  }
+  // 3. Check game_name override
   if (gameName) {
     const gameOverride = mappings.get(`game_name:${gameName}`);
     if (gameOverride) return gameOverride;
   }
-  // 3. Check store_name override
-  if (storeName) {
-    const storeOverride = mappings.get(`store_name:${storeName}`);
-    if (storeOverride) return storeOverride;
-  }
-  // 4. Fall back: escrow → game name, official → store name
-  if (ESCROW_TYPES.has(type) && gameName) return gameName;
-  if (storeName) return storeName;
+  // 4. Fall back: brand name > game name
+  if (brandName) return brandName;
+  if (gameName) return gameName;
   return "Other";
 }
 
@@ -170,13 +171,15 @@ export async function fetchSalesBreakdownItems(
       p.paid_date, p.created_at,
       ${reportDateExpr} AS reporting_date,
       g.name AS game_name,
-      s.name AS store_name
+      b.name AS brand_name
     FROM account_v2_transactionitem ti
     JOIN account_v2_transaction t ON t.id = ti.transaction_id
     JOIN account_v2_payment p ON p.id = t.payment_id
     LEFT JOIN product_dynamicitem di ON di.id = ti.dynamic_item_id
     LEFT JOIN game_game g ON g.id = di.game_id
-    LEFT JOIN store_store s ON s.id = t.official_store_id
+    LEFT JOIN product_item pi2 ON pi2.id = ti.item_id
+    LEFT JOIN product_itemgroup ig ON ig.id = pi2.group_id
+    LEFT JOIN product_brand b ON b.id = ig.brand_id
     WHERE 1=1
   `;
   const params: unknown[] = [];
@@ -217,6 +220,21 @@ export async function fetchSalesBreakdownItems(
 
   const mappings = await loadProjectMappings();
 
+  // Debug: log unique game/store names to help with mapping
+  {
+    const names = new Set<string>();
+    for (const r of rows) {
+      const type = r.type ?? "unknown";
+      const gn = r.game_name ?? null;
+      const bn = r.brand_name ?? null;
+      const resolved = resolveProject(mappings, type, gn, bn);
+      names.add(`type=${type} game_name=${JSON.stringify(gn)} brand_name=${JSON.stringify(bn)} -> project=${resolved}`);
+    }
+    try {
+      fs.writeFileSync("debug-project-mapping.log", [...names].join("\n"), "utf-8");
+    } catch { /* ignore */ }
+  }
+
   return rows.map((r): SalesBreakdownItem => {
     const baseAmount = Number(r.ti_base_amount ?? 0);
     const retoFee = Number(r.reto_fee ?? 0);
@@ -225,7 +243,7 @@ export async function fetchSalesBreakdownItems(
       id: Number(r.id),
       type,
       category: ITEM_CATEGORY[type] ?? "other",
-      project: resolveProject(mappings, type, r.game_name ?? null, r.store_name ?? null),
+      project: resolveProject(mappings, type, r.game_name ?? null, r.brand_name ?? null),
       baseAmount,
       retoFee,
       gmv: baseAmount + retoFee,

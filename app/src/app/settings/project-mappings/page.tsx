@@ -96,7 +96,7 @@ export default function ProjectMappingsPage() {
             >
               <option value="item_type">Item Type</option>
               <option value="game_name">Game Name</option>
-              <option value="store_name">Store Name</option>
+              <option value="brand_name">Brand Name</option>
             </select>
           </div>
           <div>
@@ -105,7 +105,7 @@ export default function ProjectMappingsPage() {
               type="text"
               value={matchValue}
               onChange={(e) => setMatchValue(e.target.value)}
-              placeholder={matchType === "item_type" ? "e.g. uid, wepay" : matchType === "game_name" ? "e.g. I LOVE BURGER" : "e.g. Store Name"}
+              placeholder={matchType === "item_type" ? "e.g. uid, wepay" : matchType === "game_name" ? "e.g. I LOVE BURGER" : "e.g. I Love Burger"}
               className="bg-gray-800 border border-gray-700 rounded px-3 py-1.5 text-sm text-gray-200 placeholder-gray-600 w-48"
             />
           </div>

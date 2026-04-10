@@ -19,8 +19,8 @@
   },
   {
     "id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
-    "matchType": "store_name",
-    "matchValue": "I LOVE BURGER",
+    "matchType": "brand_name",
+    "matchValue": "I Love Burger",
     "projectName": "I Love Burger"
   }
 ]
