@@ -138,7 +138,7 @@ app/
 - **Data source:** `retohub-api` DB (same as Sales Breakdown), will add retohub-vendor later
 - **Aggregation:** Monthly, broken down by project → category → item type
 - **Project resolution:** mapping override (app DB `project_mappings`) > game name (escrow) / store name (official)
-- **Columns:** Gross Received, GMV, Commission, Payment Fees, Partner Share, Platform Revenue, Seller Payout, Items
+- **Columns:** Gross Received, GMV, Commission, Payment Fees, Partner Share, Platform Revenue, Seller Payout, Transactions
 - **Partner share:** deducted from commission per project based on `config/partner-shares.json` (edit via Settings → Partner Shares). `platformRevenue = commission + paymentFees - partnerShare`.
 - **UI:** Expandable rows — month → project → category → type
 - **Grand total row** when multiple months shown

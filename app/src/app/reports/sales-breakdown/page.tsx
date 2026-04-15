@@ -196,7 +196,7 @@ export default function SalesBreakdownPage() {
           </div>
         ))}
         <div className="bg-gray-900 border border-gray-800 rounded-lg px-4 py-2.5 flex items-baseline gap-2">
-          <span className="text-xs text-gray-500">Items</span>
+          <span className="text-xs text-gray-500">Transactions</span>
           {loading ? (
             <div className="h-5 w-12 bg-gray-800 rounded animate-pulse" />
           ) : (
