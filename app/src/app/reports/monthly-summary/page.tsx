@@ -27,6 +27,9 @@ interface SummaryProject {
   project: string;
   gmv: number;
   commission: number;
+  partnerSharePercent: number;
+  partnerShare: number;
+  platformRevenue: number;
   sellerPayout: number;
   itemCount: number;
   categories: SummaryCategory[];
@@ -37,6 +40,7 @@ interface MonthRow {
   gmv: number;
   commission: number;
   paymentFees: number;
+  partnerShare: number;
   platformRevenue: number;
   sellerPayout: number;
   grossReceived: number;
@@ -131,12 +135,13 @@ export default function MonthlySummaryPage() {
       gmv: acc.gmv + row.gmv,
       commission: acc.commission + row.commission,
       paymentFees: acc.paymentFees + row.paymentFees,
+      partnerShare: acc.partnerShare + row.partnerShare,
       platformRevenue: acc.platformRevenue + row.platformRevenue,
       sellerPayout: acc.sellerPayout + row.sellerPayout,
       grossReceived: acc.grossReceived + row.grossReceived,
       itemCount: acc.itemCount + row.itemCount,
     }),
-    { gmv: 0, commission: 0, paymentFees: 0, platformRevenue: 0, sellerPayout: 0, grossReceived: 0, itemCount: 0 }
+    { gmv: 0, commission: 0, paymentFees: 0, partnerShare: 0, platformRevenue: 0, sellerPayout: 0, grossReceived: 0, itemCount: 0 }
   );
 
   return (
@@ -162,6 +167,7 @@ export default function MonthlySummaryPage() {
                 <th className="px-4 py-3 font-medium text-right">GMV</th>
                 <th className="px-4 py-3 font-medium text-right">Commission</th>
                 <th className="px-4 py-3 font-medium text-right">Payment Fees</th>
+                <th className="px-4 py-3 font-medium text-right">Partner Share</th>
                 <th className="px-4 py-3 font-medium text-right">Platform Revenue</th>
                 <th className="px-4 py-3 font-medium text-right">Seller Payout</th>
                 <th className="px-4 py-3 font-medium text-right">Items</th>
@@ -171,7 +177,7 @@ export default function MonthlySummaryPage() {
               {loading ? (
                 Array.from({ length: 3 }).map((_, i) => (
                   <tr key={i} className="border-b border-gray-800/50">
-                    {Array.from({ length: 8 }).map((_, j) => (
+                    {Array.from({ length: 9 }).map((_, j) => (
                       <td key={j} className="px-4 py-3">
                         <div className="h-4 bg-gray-800 rounded animate-pulse" />
                       </td>
@@ -180,7 +186,7 @@ export default function MonthlySummaryPage() {
                 ))
               ) : data.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-gray-500">
+                  <td colSpan={9} className="px-4 py-8 text-center text-gray-500">
                     No data found
                   </td>
                 </tr>
@@ -205,6 +211,7 @@ export default function MonthlySummaryPage() {
                           <td className="px-4 py-3 text-right font-mono text-gray-200">{formatAmount(row.gmv)}</td>
                           <td className="px-4 py-3 text-right font-mono text-gray-300">{formatAmount(row.commission)}</td>
                           <td className="px-4 py-3 text-right font-mono text-gray-300">{formatAmount(row.paymentFees)}</td>
+                          <td className="px-4 py-3 text-right font-mono text-amber-300">{row.partnerShare > 0 ? formatAmount(row.partnerShare) : "—"}</td>
                           <td className="px-4 py-3 text-right font-mono text-gray-200">{formatAmount(row.platformRevenue)}</td>
                           <td className="px-4 py-3 text-right font-mono text-gray-200">{formatAmount(row.sellerPayout)}</td>
                           <td className="px-4 py-3 text-right text-gray-300">{row.itemCount.toLocaleString()}</td>
@@ -230,7 +237,15 @@ export default function MonthlySummaryPage() {
                                 <td className="px-4 py-2.5 text-right font-mono text-gray-300">{formatAmount(proj.gmv)}</td>
                                 <td className="px-4 py-2.5 text-right font-mono text-gray-400">{formatAmount(proj.commission)}</td>
                                 <td className="px-4 py-2.5"></td>
-                                <td className="px-4 py-2.5"></td>
+                                <td className="px-4 py-2.5 text-right font-mono text-amber-400/80">
+                                  {proj.partnerShare > 0 ? (
+                                    <span>
+                                      {formatAmount(proj.partnerShare)}
+                                      <span className="text-gray-600 text-xs ml-1">({proj.partnerSharePercent}%)</span>
+                                    </span>
+                                  ) : "—"}
+                                </td>
+                                <td className="px-4 py-2.5 text-right font-mono text-gray-400">{formatAmount(proj.platformRevenue)}</td>
                                 <td className="px-4 py-2.5 text-right font-mono text-gray-400">{formatAmount(proj.sellerPayout)}</td>
                                 <td className="px-4 py-2.5 text-right text-gray-400">{proj.itemCount.toLocaleString()}</td>
                               </tr>
@@ -258,6 +273,7 @@ export default function MonthlySummaryPage() {
                                       <td className="px-4 py-2 text-right font-mono text-gray-500 text-xs">{formatAmount(cat.commission)}</td>
                                       <td className="px-4 py-2"></td>
                                       <td className="px-4 py-2"></td>
+                                      <td className="px-4 py-2"></td>
                                       <td className="px-4 py-2 text-right font-mono text-gray-500 text-xs">{formatAmount(cat.sellerPayout)}</td>
                                       <td className="px-4 py-2 text-right text-gray-500 text-xs">{cat.itemCount.toLocaleString()}</td>
                                     </tr>
@@ -269,6 +285,7 @@ export default function MonthlySummaryPage() {
                                         <td className="px-4 py-1.5 text-right font-mono text-gray-600 text-xs">{formatAmount(t.gmv)}</td>
                                         <td className="px-4 py-1.5 text-right font-mono text-gray-600 text-xs">{formatAmount(t.gmv)}</td>
                                         <td className="px-4 py-1.5 text-right font-mono text-gray-600 text-xs">{formatAmount(t.commission)}</td>
+                                        <td className="px-4 py-1.5"></td>
                                         <td className="px-4 py-1.5"></td>
                                         <td className="px-4 py-1.5"></td>
                                         <td className="px-4 py-1.5 text-right font-mono text-gray-600 text-xs">
@@ -295,6 +312,7 @@ export default function MonthlySummaryPage() {
                       <td className="px-4 py-3 text-right font-mono font-bold text-gray-200">{formatAmount(totals.gmv)}</td>
                       <td className="px-4 py-3 text-right font-mono font-bold text-gray-300">{formatAmount(totals.commission)}</td>
                       <td className="px-4 py-3 text-right font-mono font-bold text-gray-300">{formatAmount(totals.paymentFees)}</td>
+                      <td className="px-4 py-3 text-right font-mono font-bold text-amber-300">{totals.partnerShare > 0 ? formatAmount(totals.partnerShare) : "—"}</td>
                       <td className="px-4 py-3 text-right font-mono font-bold text-gray-200">{formatAmount(totals.platformRevenue)}</td>
                       <td className="px-4 py-3 text-right font-mono font-bold text-gray-200">{formatAmount(totals.sellerPayout)}</td>
                       <td className="px-4 py-3 text-right font-bold text-gray-300">{totals.itemCount.toLocaleString()}</td>

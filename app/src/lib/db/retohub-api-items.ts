@@ -326,6 +326,9 @@ export interface MonthlySummaryProject {
   project: string;
   gmv: number;
   commission: number;
+  partnerSharePercent: number;
+  partnerShare: number;
+  platformRevenue: number;
   sellerPayout: number;
   itemCount: number;
   categories: MonthlySummaryCategory[];
@@ -336,6 +339,7 @@ export interface MonthlySummaryRow {
   gmv: number;
   commission: number;
   paymentFees: number;
+  partnerShare: number;
   platformRevenue: number;
   sellerPayout: number;
   grossReceived: number;
@@ -370,7 +374,11 @@ function aggregateGroup<T>(
   return { children, gmv, commission, sellerPayout, itemCount };
 }
 
-export function computeMonthlySummary(items: SalesBreakdownItem[]): MonthlySummaryRow[] {
+export function computeMonthlySummary(
+  items: SalesBreakdownItem[],
+  partnerShares?: Map<string, number>,
+): MonthlySummaryRow[] {
+  const shareMap = partnerShares ?? new Map<string, number>();
   // Group by month, tracking payment fees (deduplicated per payment_id)
   const monthMap = new Map<string, { items: SalesBreakdownItem[]; seenPaymentIds: Set<number>; paymentFees: number }>();
 
@@ -433,12 +441,26 @@ export function computeMonthlySummary(items: SalesBreakdownItem[]): MonthlySumma
         pGmv += cGmv; pComm += cComm; pSP += cSP; pCount += cCount;
       }
       categories.sort((a, b) => b.gmv - a.gmv);
-      projects.push({ project, gmv: pGmv, commission: pComm, sellerPayout: pSP, itemCount: pCount, categories });
+      const pct = shareMap.get(project) ?? 0;
+      const pPartnerShare = Math.round((pComm * pct) / 100);
+      const pPlatformRevenue = pComm - pPartnerShare;
+      projects.push({
+        project,
+        gmv: pGmv,
+        commission: pComm,
+        partnerSharePercent: pct,
+        partnerShare: pPartnerShare,
+        platformRevenue: pPlatformRevenue,
+        sellerPayout: pSP,
+        itemCount: pCount,
+        categories,
+      });
     }
     projects.sort((a, b) => b.gmv - a.gmv);
 
     const monthGmv = projects.reduce((s, p) => s + p.gmv, 0);
     const monthCommission = projects.reduce((s, p) => s + p.commission, 0);
+    const monthPartnerShare = projects.reduce((s, p) => s + p.partnerShare, 0);
     const monthSellerPayout = projects.reduce((s, p) => s + p.sellerPayout, 0);
     const monthItemCount = projects.reduce((s, p) => s + p.itemCount, 0);
 
@@ -447,7 +469,8 @@ export function computeMonthlySummary(items: SalesBreakdownItem[]): MonthlySumma
       gmv: monthGmv,
       commission: monthCommission,
       paymentFees,
-      platformRevenue: monthCommission + paymentFees,
+      partnerShare: monthPartnerShare,
+      platformRevenue: monthCommission + paymentFees - monthPartnerShare,
       sellerPayout: monthSellerPayout,
       grossReceived: monthGmv + paymentFees,
       itemCount: monthItemCount,

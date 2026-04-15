@@ -4,6 +4,7 @@ import {
   computeMonthlySummary,
   type SalesBreakdownFilter,
 } from "@/lib/db/retohub-api-items";
+import { loadPartnerSharesMap } from "@/lib/partner-shares";
 import type { TimeMode } from "@/lib/types";
 
 export async function GET(request: NextRequest) {
@@ -25,7 +26,8 @@ export async function GET(request: NextRequest) {
     filter.paymentStatus = status.length ? status : ["paid"];
 
     const items = await fetchSalesBreakdownItems(filter);
-    const months = computeMonthlySummary(items);
+    const partnerShares = loadPartnerSharesMap();
+    const months = computeMonthlySummary(items, partnerShares);
 
     return NextResponse.json({ data: months });
   } catch (e: unknown) {

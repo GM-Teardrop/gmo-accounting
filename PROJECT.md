@@ -62,6 +62,7 @@ app/
 │   │   ├── setup/page.tsx      # First-time DB setup / import
 │   │   ├── settings/page.tsx   # Connection status, export/import config
 │   │   ├── settings/project-mappings/page.tsx # Project Mappings UI
+│   │   ├── settings/partner-shares/page.tsx # Partner Shares UI (per-project %)
 │   │   ├── api/summary/        # Dashboard summary endpoint
 │   │   ├── api/transactions/   # Payment Gateway data endpoint
 │   │   ├── api/retohub-api/    # Retohub API data endpoint
@@ -69,10 +70,12 @@ app/
 │   │   ├── api/reports/sales-breakdown/ # Sales Breakdown data endpoint
 │   │   ├── api/reports/monthly-summary/ # Monthly Summary data endpoint
 │   │   ├── api/project-mappings/ # Project Mappings CRUD API
+│   │   ├── api/partner-shares/ # Partner Shares CRUD API
 │   │   └── api/config/         # Config save/export/import/status endpoints
 │   ├── lib/
 │   │   ├── crypto.ts           # AES-256-GCM + PBKDF2 + machine key
 │   │   ├── config.ts           # Read/write credentials.enc + .config files
+│   │   ├── partner-shares.ts   # Per-project partner share read/write/cache
 │   │   ├── date-utils.ts       # Timezone conversion, report date helpers
 │   │   ├── types.ts            # UnifiedTransaction, SummaryData, TimeMode, filters
 │   │   ├── hooks/              # useConfigCheck
@@ -92,7 +95,8 @@ app/
 │   └── retohub-vendor.prisma   # Retohub Vendor DB (readonly)
 ├── scripts/setup.ts            # CLI credential setup
 ├── config/credentials.enc      # Encrypted local config (git-ignored)
-└── config/project-mappings.json # Project name mappings (local JSON)
+├── config/project-mappings.json # Project name mappings (local JSON)
+└── config/partner-shares.json  # Per-project partner share % (local JSON)
 ```
 
 ## Reports
@@ -134,7 +138,8 @@ app/
 - **Data source:** `retohub-api` DB (same as Sales Breakdown), will add retohub-vendor later
 - **Aggregation:** Monthly, broken down by project → category → item type
 - **Project resolution:** mapping override (app DB `project_mappings`) > game name (escrow) / store name (official)
-- **Columns:** Gross Received, GMV, Commission, Payment Fees, Platform Revenue, Seller Payout, Items
+- **Columns:** Gross Received, GMV, Commission, Payment Fees, Partner Share, Platform Revenue, Seller Payout, Items
+- **Partner share:** deducted from commission per project based on `config/partner-shares.json` (edit via Settings → Partner Shares). `platformRevenue = commission + paymentFees - partnerShare`.
 - **UI:** Expandable rows — month → project → category → type
 - **Grand total row** when multiple months shown
 
@@ -300,3 +305,4 @@ See `app/package.json`. Key: next, react, @prisma/client, prisma, recharts, zod,
 - 2026-04-10: Project mappings stored in local JSON file (config/project-mappings.json), managed via Settings → Project Mappings UI.
 - 2026-04-10: Documented business logic: item categories, financial structure, project mapping resolution in PROJECT.md.
 - 2026-04-15: Sales reports — 3rd-party commission = 100% of GMV (base_amount + reto_fee). Escrow commission unchanged (reto_fee only). Added `commission` field on SalesBreakdownItem.
+- 2026-04-15: Added per-project Partner Share setting (`config/partner-shares.json`, Settings → Partner Shares). Monthly Summary has a new Partner Share column; Platform Revenue now = commission + paymentFees - partnerShare. Seeded I Love Burger = 50%, Reto Hub = 0%.
