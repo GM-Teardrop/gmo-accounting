@@ -231,6 +231,9 @@ export default function MonthlySummaryPage() {
                                   <span className="inline-flex items-center gap-2">
                                     {projExpanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
                                     {proj.project}
+                                    {proj.partnerSharePercent > 0 && (
+                                      <span className="text-amber-400/80 text-xs font-normal">({proj.partnerSharePercent}% share)</span>
+                                    )}
                                   </span>
                                 </td>
                                 <td className="px-4 py-2.5 text-right font-mono text-gray-300">{formatAmount(proj.gmv)}</td>
@@ -238,12 +241,7 @@ export default function MonthlySummaryPage() {
                                 <td className="px-4 py-2.5 text-right font-mono text-gray-400">{formatAmount(proj.commission)}</td>
                                 <td className="px-4 py-2.5"></td>
                                 <td className="px-4 py-2.5 text-right font-mono text-amber-400/80">
-                                  {proj.partnerShare > 0 ? (
-                                    <span>
-                                      {formatAmount(proj.partnerShare)}
-                                      <span className="text-gray-600 text-xs ml-1">({proj.partnerSharePercent}%)</span>
-                                    </span>
-                                  ) : "—"}
+                                  {proj.partnerShare > 0 ? formatAmount(proj.partnerShare) : "—"}
                                 </td>
                                 <td className="px-4 py-2.5 text-right font-mono text-gray-400">{formatAmount(proj.platformRevenue)}</td>
                                 <td className="px-4 py-2.5 text-right font-mono text-gray-400">{formatAmount(proj.sellerPayout)}</td>

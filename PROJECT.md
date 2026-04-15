@@ -306,3 +306,4 @@ See `app/package.json`. Key: next, react, @prisma/client, prisma, recharts, zod,
 - 2026-04-10: Documented business logic: item categories, financial structure, project mapping resolution in PROJECT.md.
 - 2026-04-15: Sales reports — 3rd-party commission = 100% of GMV (base_amount + reto_fee). Escrow commission unchanged (reto_fee only). Added `commission` field on SalesBreakdownItem.
 - 2026-04-15: Added per-project Partner Share setting (`config/partner-shares.json`, Settings → Partner Shares). Monthly Summary has a new Partner Share column; Platform Revenue now = commission + paymentFees - partnerShare. Seeded I Love Burger = 50%, Reto Hub = 0%.
+- 2026-04-15: Monthly Summary — display partner share % next to project name (e.g. "I Love Burger (50% share)"). All amounts in Sales Breakdown / Monthly Summary aggregations rounded to 2 decimals via `round2` helper to avoid float-sum drift.

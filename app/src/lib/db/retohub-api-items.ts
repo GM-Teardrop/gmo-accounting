@@ -3,6 +3,9 @@ import type { TimeMode } from "../types";
 import fs from "fs";
 import path from "path";
 
+// Round to 2 decimals — avoids float drift in summed amounts.
+const round2 = (n: number): number => Math.round(n * 100) / 100;
+
 // Item type → category mapping
 const ITEM_CATEGORY: Record<string, string> = {
   express: "escrow",
@@ -295,12 +298,12 @@ export function computeSalesBreakdownSummary(
   }
 
   return {
-    grossReceived: gmv + totalPaymentFees,
-    gmv,
-    totalCommission,
-    totalPaymentFees,
-    platformRevenue: totalCommission + totalPaymentFees,
-    sellerPayout,
+    grossReceived: round2(gmv + totalPaymentFees),
+    gmv: round2(gmv),
+    totalCommission: round2(totalCommission),
+    totalPaymentFees: round2(totalPaymentFees),
+    platformRevenue: round2(totalCommission + totalPaymentFees),
+    sellerPayout: round2(sellerPayout),
     itemCount: items.length,
   };
 }
@@ -433,25 +436,38 @@ export function computeMonthlySummary(
         for (const [type, typeItems] of typeMap2) {
           let tGmv = 0, tComm = 0, tSP = 0;
           for (const i of typeItems) { tGmv += i.gmv; tComm += i.commission; tSP += i.sellerPayout; }
-          types.push({ type, gmv: tGmv, commission: tComm, sellerPayout: tSP, itemCount: typeItems.length });
+          types.push({
+            type,
+            gmv: round2(tGmv),
+            commission: round2(tComm),
+            sellerPayout: round2(tSP),
+            itemCount: typeItems.length,
+          });
           cGmv += tGmv; cComm += tComm; cSP += tSP; cCount += typeItems.length;
         }
         types.sort((a, b) => b.gmv - a.gmv);
-        categories.push({ category, gmv: cGmv, commission: cComm, sellerPayout: cSP, itemCount: cCount, types });
+        categories.push({
+          category,
+          gmv: round2(cGmv),
+          commission: round2(cComm),
+          sellerPayout: round2(cSP),
+          itemCount: cCount,
+          types,
+        });
         pGmv += cGmv; pComm += cComm; pSP += cSP; pCount += cCount;
       }
       categories.sort((a, b) => b.gmv - a.gmv);
       const pct = shareMap.get(project) ?? 0;
-      const pPartnerShare = Math.round((pComm * pct) / 100);
-      const pPlatformRevenue = pComm - pPartnerShare;
+      const pPartnerShare = round2((pComm * pct) / 100);
+      const pPlatformRevenue = round2(pComm - pPartnerShare);
       projects.push({
         project,
-        gmv: pGmv,
-        commission: pComm,
+        gmv: round2(pGmv),
+        commission: round2(pComm),
         partnerSharePercent: pct,
         partnerShare: pPartnerShare,
         platformRevenue: pPlatformRevenue,
-        sellerPayout: pSP,
+        sellerPayout: round2(pSP),
         itemCount: pCount,
         categories,
       });
@@ -466,13 +482,13 @@ export function computeMonthlySummary(
 
     rows.push({
       month,
-      gmv: monthGmv,
-      commission: monthCommission,
-      paymentFees,
-      partnerShare: monthPartnerShare,
-      platformRevenue: monthCommission + paymentFees - monthPartnerShare,
-      sellerPayout: monthSellerPayout,
-      grossReceived: monthGmv + paymentFees,
+      gmv: round2(monthGmv),
+      commission: round2(monthCommission),
+      paymentFees: round2(paymentFees),
+      partnerShare: round2(monthPartnerShare),
+      platformRevenue: round2(monthCommission + paymentFees - monthPartnerShare),
+      sellerPayout: round2(monthSellerPayout),
+      grossReceived: round2(monthGmv + paymentFees),
       itemCount: monthItemCount,
       projects,
     });
