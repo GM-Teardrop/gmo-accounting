@@ -13,6 +13,7 @@ interface SalesItem {
   baseAmount: number;
   retoFee: number;
   gmv: number;
+  commission: number;
   sellerPayout: number;
   quantity: number;
   itemStatus: string;
@@ -341,7 +342,7 @@ export default function SalesBreakdownPage() {
                       </td>
                       <td className="px-4 py-2 text-gray-300">{item.type}</td>
                       <td className="px-4 py-2 text-right font-mono text-gray-200">{formatAmount(item.gmv)}</td>
-                      <td className="px-4 py-2 text-right font-mono text-gray-400">{formatAmount(item.retoFee)}</td>
+                      <td className="px-4 py-2 text-right font-mono text-gray-400">{formatAmount(item.commission)}</td>
                       <td className="px-4 py-2 text-right font-mono text-gray-200">{item.sellerPayout > 0 ? formatAmount(item.sellerPayout) : "—"}</td>
                       {/* Payment fee: only on first row */}
                       {idx === 0 ? (

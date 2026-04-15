@@ -201,8 +201,18 @@ Payment (1 per checkout)
 | Who | Gets |
 |-----|------|
 | **Buyer pays** | `SUM(base_amount + reto_fee)` + `payment_fee` - discounts |
-| **Platform earns** | `SUM(reto_fee)` + `payment_fee` - `payment_fee_discount` |
+| **Platform earns** | Escrow: `SUM(reto_fee)` + `payment_fee` - `payment_fee_discount`<br>3rd-party: `SUM(base_amount + reto_fee)` + `payment_fee` - `payment_fee_discount` |
 | **Seller receives** | `base_amount` per item (escrow types only; 3rd-party = 0) |
+
+**Report commission rule:** In Sales Breakdown and Monthly Summary, the `commission`
+value per item is:
+- **Escrow items:** `reto_fee` only (platform keeps the fee; seller gets `base_amount`).
+- **3rd-party items:** `base_amount + reto_fee` (= full GMV). 3rd-party items have no
+  seller payout, so 100% of GMV is platform commission.
+
+The raw `reto_fee` field is still carried on the item for reference, but all
+aggregations (`computeSalesBreakdownSummary`, `computeMonthlySummary`) sum
+`item.commission`.
 
 ### Project Mapping
 
@@ -289,3 +299,4 @@ See `app/package.json`. Key: next, react, @prisma/client, prisma, recharts, zod,
 - 2026-04-10: Added project grouping: SQL joins game_game + product_brand, hierarchy: month → project → category → type.
 - 2026-04-10: Project mappings stored in local JSON file (config/project-mappings.json), managed via Settings → Project Mappings UI.
 - 2026-04-10: Documented business logic: item categories, financial structure, project mapping resolution in PROJECT.md.
+- 2026-04-15: Sales reports — 3rd-party commission = 100% of GMV (base_amount + reto_fee). Escrow commission unchanged (reto_fee only). Added `commission` field on SalesBreakdownItem.

@@ -111,6 +111,7 @@ export interface SalesBreakdownItem {
   baseAmount: number;
   retoFee: number;
   gmv: number;
+  commission: number;
   sellerPayout: number;
   quantity: number;
   itemStatus: string;
@@ -239,6 +240,8 @@ export async function fetchSalesBreakdownItems(
     const baseAmount = Number(r.ti_base_amount ?? 0);
     const retoFee = Number(r.reto_fee ?? 0);
     const type = r.type ?? "unknown";
+    const gmv = baseAmount + retoFee;
+    const isEscrow = ESCROW_TYPES.has(type);
     return {
       id: Number(r.id),
       type,
@@ -246,8 +249,10 @@ export async function fetchSalesBreakdownItems(
       project: resolveProject(mappings, type, r.game_name ?? null, r.brand_name ?? null),
       baseAmount,
       retoFee,
-      gmv: baseAmount + retoFee,
-      sellerPayout: ESCROW_TYPES.has(type) ? baseAmount : 0,
+      gmv,
+      // 3rd-party items have no seller payout — platform keeps 100% of GMV as commission.
+      commission: isEscrow ? retoFee : gmv,
+      sellerPayout: isEscrow ? baseAmount : 0,
       quantity: Number(r.quantity ?? 1),
       itemStatus: r.item_status ?? "unknown",
       itemDisplayId: r.transaction_item_display_id ?? null,
@@ -280,7 +285,7 @@ export function computeSalesBreakdownSummary(
 
   for (const item of items) {
     gmv += item.gmv;
-    totalCommission += item.retoFee;
+    totalCommission += item.commission;
     sellerPayout += item.sellerPayout;
 
     if (!seenPaymentIds.has(item.paymentId)) {
@@ -357,7 +362,7 @@ function aggregateGroup<T>(
     children.push(child);
     for (const i of groupItems) {
       gmv += i.gmv;
-      commission += i.retoFee;
+      commission += i.commission;
       sellerPayout += i.sellerPayout;
     }
     itemCount += groupItems.length;
@@ -419,7 +424,7 @@ export function computeMonthlySummary(items: SalesBreakdownItem[]): MonthlySumma
 
         for (const [type, typeItems] of typeMap2) {
           let tGmv = 0, tComm = 0, tSP = 0;
-          for (const i of typeItems) { tGmv += i.gmv; tComm += i.retoFee; tSP += i.sellerPayout; }
+          for (const i of typeItems) { tGmv += i.gmv; tComm += i.commission; tSP += i.sellerPayout; }
           types.push({ type, gmv: tGmv, commission: tComm, sellerPayout: tSP, itemCount: typeItems.length });
           cGmv += tGmv; cComm += tComm; cSP += tSP; cCount += typeItems.length;
         }
