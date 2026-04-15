@@ -57,6 +57,39 @@ export async function fetchSellerPayoutSum(opts: SumOpts): Promise<number> {
 }
 
 /**
+ * Sum of withdraw NET (`amount`) in [from, to] — the cash actually paid
+ * to the bank per withdraw. All statuses included, same rationale as
+ * `fetchWithdrawGrossSum`.
+ */
+export async function fetchWithdrawNetSum(opts: SumOpts): Promise<number> {
+  const client = getRetohubApiClient();
+  const mode = opts.timeMode ?? "localbank";
+  const expr = reportDateExpr("w.created_at", mode);
+
+  const params: unknown[] = [];
+  let paramIdx = 1;
+  let where = `w.type = 'withdraw'`;
+
+  if (opts.from) {
+    where += ` AND ${expr} >= $${paramIdx}::date`;
+    params.push(toDateStr(opts.from));
+    paramIdx++;
+  }
+  where += ` AND ${expr} <= $${paramIdx}::date`;
+  params.push(toDateStr(opts.to));
+
+  const sql = `
+    SELECT COALESCE(SUM(w.amount), 0) AS total
+    FROM user_wallettransaction w
+    WHERE ${where}
+  `;
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rows: any[] = await client.$queryRawUnsafe(sql, ...params);
+  return Number(rows[0]?.total ?? 0);
+}
+
+/**
  * Sum of withdraw GROSS (`total_amount`) in [from, to], across every
  * withdraw row regardless of status. The user's wallet balance is
  * decremented by `total_amount` the moment a withdraw is created
@@ -163,14 +196,25 @@ const round2 = (n: number): number => Math.round(n * 100) / 100;
 
 /**
  * Compute opening / period / closing accounts-payable numbers for the given
- * range. "Closing" is cumulative-from-beginning up to `to`, the metric the
- * user wants to see prominently.
+ * range.
  *
- * Reconciliation (raw positive numbers):
- *   closing = opening + periodSellerPayout − periodWithdrawsPaid
+ * Balance formula (raw, used for opening + closing cards):
+ *   balance = sellerPayout_cumulative − withdrawsGross_cumulative
  *
- * Displayed with the liability sign convention in the UI:
- *   −closing = −opening − periodSellerPayout + periodWithdrawsPaid
+ *   Balance uses GROSS (`total_amount`) because that's the actual wallet
+ *   decrement per withdraw — includes the fee portion that became platform
+ *   income.
+ *
+ * Reconciliation across the four period cards:
+ *   closing = opening + periodSellerPayout − periodWithdrawsNet − periodWithdrawFee
+ *
+ *   where periodWithdrawsNet + periodWithdrawFee = periodWithdrawsGross,
+ *   so this is mathematically equivalent to the raw
+ *   `closing − opening = periodSellerPayout − periodWithdrawsGross`.
+ *
+ *   Splitting gross into net + fee lets the four visible cards literally
+ *   sum to the closing balance when displayed with
+ *   (+payout) (−net) (−fee), which is the view the user reports.
  */
 export async function fetchAccountsPayableSummary(
   from: Date | string,
@@ -184,32 +228,32 @@ export async function fetchAccountsPayableSummary(
 
   const [
     cumulativeSellerPayout,
-    cumulativeWithdrawsPaid,
+    cumulativeWithdrawsGross,
     cumulativeWithdrawFeeIncome,
     periodSellerPayout,
-    periodWithdrawsPaid,
+    periodWithdrawsNet,
     periodWithdrawFeeIncome,
     openingPayout,
-    openingWithdraws,
+    openingWithdrawsGross,
   ] = await Promise.all([
     fetchSellerPayoutSum({ to, timeMode }),
     fetchWithdrawGrossSum({ to, timeMode }),
     fetchWithdrawFeeSum({ to, timeMode }),
     fetchSellerPayoutSum({ from, to, timeMode }),
-    fetchWithdrawGrossSum({ from, to, timeMode }),
+    fetchWithdrawNetSum({ from, to, timeMode }),
     fetchWithdrawFeeSum({ from, to, timeMode }),
     fetchSellerPayoutSum({ to: dayBefore, timeMode }),
     fetchWithdrawGrossSum({ to: dayBefore, timeMode }),
   ]);
 
   return {
-    openingBalance: round2(openingPayout - openingWithdraws),
+    openingBalance: round2(openingPayout - openingWithdrawsGross),
     periodSellerPayout: round2(periodSellerPayout),
-    periodWithdrawsPaid: round2(periodWithdrawsPaid),
+    periodWithdrawsPaid: round2(periodWithdrawsNet),
     periodWithdrawFeeIncome: round2(periodWithdrawFeeIncome),
-    closingBalance: round2(cumulativeSellerPayout - cumulativeWithdrawsPaid),
+    closingBalance: round2(cumulativeSellerPayout - cumulativeWithdrawsGross),
     cumulativeSellerPayout: round2(cumulativeSellerPayout),
-    cumulativeWithdrawsPaid: round2(cumulativeWithdrawsPaid),
+    cumulativeWithdrawsPaid: round2(cumulativeWithdrawsGross),
     cumulativeWithdrawFeeIncome: round2(cumulativeWithdrawFeeIncome),
   };
 }

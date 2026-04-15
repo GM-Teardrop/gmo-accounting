@@ -135,16 +135,15 @@ app/
 - **Columns:** Report Date, ID, User, Gross, Fee, Net, Status, Reference, Submitted, Confirmed, Created
 - **Filters:** Status (pending / waiting_confirmation / success / reject / cancel), Date range, Search (email / reference / transfer id)
 - **Summary:** Total Gross + Total Fee + Total Net + Withdraws count
-- **Accounts Payable section** (top of page): cumulative seller-payout vs. withdraw-gross balance, displayed with a liability sign convention (A/P = negative cash from the platform's POV).
-  - **Closing A/P balance** = `−(SUM(paid escrow base_amount up to "to") − SUM(withdraw total_amount up to "to"))` — shown as a negative.
-  - **Opening A/P** = same sums up to the day before "from", shown as a negative.
-  - **Period Seller Payout (−)** = paid escrow base in [from, to]; each sale increases A/P (more liability).
-  - **Period Withdraws (+)** = `SUM(w.total_amount)` in [from, to] across **all** withdraw rows regardless of status. Rationale: Django decrements `UsableBalance.balance` by `total_amount` at creation (`user/serializers/serializer_user_rating.py:223`) and no refund code exists, so every withdraw row represents a real reduction of what we owe the seller.
-  - **Withdraw Fee Income (+)** = `SUM(total_amount − amount)` across all withdraw rows in [from, to]; fee row is recorded atomically with the wallet debit and isn't reversed, so it's earned immediately per row.
-  - Underlying API values are non-negative magnitudes; sign convention is applied at the UI layer only.
-  - Reconciliation (raw): `Closing = Opening + periodSellerPayout − periodWithdraws`
-  - Reconciliation (displayed): `−Closing = −Opening − periodSellerPayout + periodWithdraws` ✓ matches expected formula `opening − total_gross + seller_payout = closing`
-  - Computed by `fetchAccountsPayableSummary` in `src/lib/db/retohub-payables.ts`. Uses `fetchWithdrawGrossSum` (falls back to `amount` on pre-0044 schemas where `total_amount` column doesn't exist).
+- **Accounts Payable section** (top of page): cumulative seller-payout vs. withdraw-gross balance, displayed as a signed value so the opening/closing cards can go negative when tracked withdraws exceed tracked payouts (sellers earning from wallet credit sources outside escrow).
+  - **Opening A/P** = `openingPayout − openingGrossWithdraws` (signed, up to day before "from").
+  - **Closing A/P balance** = `cumulativePayout − cumulativeGrossWithdraws` (signed).
+  - **Period Seller Payout (+)** = paid escrow `base_amount` in [from, to]. Adds to balance.
+  - **Period Withdraws (−)** = `SUM(w.amount)` in [from, to], **net** to bank — the real cash that left. All statuses (wallet is decremented at creation, no refund code).
+  - **Period Withdraw Fee (−)** = `SUM(total_amount − amount)` in [from, to]. Part of the withdraw retained as platform income, but still came out of the seller's wallet so it reduces A/P.
+  - **Reconciliation:** `Opening + (+payout) + (−net) + (−fee) = Closing` — the four visible numbers literally sum to closing. Works because `net + fee = gross`, so `payout − net − fee = payout − gross` matches the raw balance delta.
+  - Balance formulas internally use **gross** (`total_amount`) for the withdraw side since that's the real wallet decrement per withdraw; the split into net + fee only affects the period cards.
+  - Computed by `fetchAccountsPayableSummary` in `src/lib/db/retohub-payables.ts` via `fetchSellerPayoutSum`, `fetchWithdrawGrossSum` (balance), `fetchWithdrawNetSum` (period card), and `fetchWithdrawFeeSum`.
 
 ### Sales Breakdown Report (`/reports/sales-breakdown`)
 - **Data source:** `retohub-api` DB, queried at **TransactionItem level** (not Payment level)
@@ -336,3 +335,4 @@ See `app/package.json`. Key: next, react, @prisma/client, prisma, recharts, zod,
 - 2026-04-15: Retohub Withdraws — Accounts Payable section: cumulative-from-beginning closing balance (paid escrow seller-payout − successful withdraws) plus opening balance, period payout (+) and period withdraws paid (−). New helper `src/lib/db/retohub-payables.ts`.
 - 2026-04-15: Retohub Withdraws — switched A/P display to liability sign convention (closing/opening shown as negative). Period Seller Payout now `−` (increases liability), Period Withdraws Paid now `+` (reduces liability). Added Withdraw Fee Income card (`SUM(total_amount − amount)` on success withdraws).
 - 2026-04-15: Retohub Withdraws A/P reconciliation fix — withdraw deduction now uses `SUM(total_amount)` (gross) instead of `amount` (net) and includes withdraws of **all** statuses, not just `success`. Rationale: Django decrements the wallet by `total_amount` at withdraw creation (status=pending) with no refund code in the codebase. Fee income likewise counts all statuses since the `BusinessTransactionWithdrawFee` row is created atomically with the wallet debit. Renamed helper `fetchWithdrawSuccessSum` → `fetchWithdrawGrossSum`.
+- 2026-04-15: Retohub Withdraws A/P card signs flipped to reconcile literally: `Opening + (+Payout) + (−Net Withdraws) + (−Fee) = Closing`. Balance math still uses gross total_amount internally; the period card is split into net (`amount`) + fee (`total_amount − amount`) so the four visible cards sum to closing. Added `fetchWithdrawNetSum` helper.
