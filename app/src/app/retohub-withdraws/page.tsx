@@ -178,13 +178,13 @@ export default function RetohubWithdrawsPage() {
           <span className="text-[10px] text-gray-600">each sale increases A/P</span>
         </div>
         <div className="bg-gray-900 border border-gray-800 rounded-lg px-4 py-3 flex flex-col gap-0.5">
-          <span className="text-xs text-gray-500 uppercase tracking-wide">Period Withdraws Paid (+)</span>
+          <span className="text-xs text-gray-500 uppercase tracking-wide">Period Withdraws (+)</span>
           {loading ? (
             <div className="h-6 w-28 bg-gray-800 rounded animate-pulse" />
           ) : (
             <span className="text-lg font-semibold text-emerald-300">+{formatAmount(ap?.periodWithdrawsPaid ?? 0)}</span>
           )}
-          <span className="text-[10px] text-gray-600">reduces A/P (success only)</span>
+          <span className="text-[10px] text-gray-600">gross total_amount, all statuses</span>
         </div>
         <div className="bg-gray-900 border border-gray-800 rounded-lg px-4 py-3 flex flex-col gap-0.5">
           <span className="text-xs text-gray-500 uppercase tracking-wide">Withdraw Fee Income (+)</span>
@@ -193,7 +193,7 @@ export default function RetohubWithdrawsPage() {
           ) : (
             <span className="text-lg font-semibold text-emerald-300">+{formatAmount(ap?.periodWithdrawFeeIncome ?? 0)}</span>
           )}
-          <span className="text-[10px] text-gray-600">platform fee on success withdraws</span>
+          <span className="text-[10px] text-gray-600">total_amount − amount, all statuses</span>
         </div>
       </div>
 

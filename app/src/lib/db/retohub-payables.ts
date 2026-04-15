@@ -57,17 +57,32 @@ export async function fetchSellerPayoutSum(opts: SumOpts): Promise<number> {
 }
 
 /**
- * Sum of successful withdraw payouts (`amount`, the net paid out to sellers)
- * in [from, to]. Open lower bound if `from` is omitted.
+ * Sum of withdraw GROSS (`total_amount`) in [from, to], across every
+ * withdraw row regardless of status. The user's wallet balance is
+ * decremented by `total_amount` the moment a withdraw is created
+ * (`user/serializers/serializer_user_rating.py` line 223), and no
+ * refund/reversal code exists in the codebase — so every withdraw row
+ * represents a real reduction of the seller's owed balance (= A/P).
+ *
+ * Falls back to summing `amount` when `total_amount` column is absent
+ * (pre-migration 0044 schemas).
  */
-export async function fetchWithdrawSuccessSum(opts: SumOpts): Promise<number> {
+export async function fetchWithdrawGrossSum(opts: SumOpts): Promise<number> {
   const client = getRetohubApiClient();
   const mode = opts.timeMode ?? "localbank";
   const expr = reportDateExpr("w.created_at", mode);
 
+  // Probe column existence so DBs below migration 0044 don't error.
+  const colRows: Array<{ column_name: string }> = await client.$queryRawUnsafe(
+    `SELECT column_name FROM information_schema.columns
+     WHERE table_schema = 'public' AND table_name = 'user_wallettransaction' AND column_name = 'total_amount'`,
+  );
+  const hasTotal = colRows.length > 0;
+  const amountExpr = hasTotal ? "w.total_amount" : "w.amount";
+
   const params: unknown[] = [];
   let paramIdx = 1;
-  let where = `w.type = 'withdraw' AND w.status = 'success'`;
+  let where = `w.type = 'withdraw'`;
 
   if (opts.from) {
     where += ` AND ${expr} >= $${paramIdx}::date`;
@@ -78,7 +93,7 @@ export async function fetchWithdrawSuccessSum(opts: SumOpts): Promise<number> {
   params.push(toDateStr(opts.to));
 
   const sql = `
-    SELECT COALESCE(SUM(w.amount), 0) AS total
+    SELECT COALESCE(SUM(${amountExpr}), 0) AS total
     FROM user_wallettransaction w
     WHERE ${where}
   `;
@@ -89,9 +104,13 @@ export async function fetchWithdrawSuccessSum(opts: SumOpts): Promise<number> {
 }
 
 /**
- * Sum of withdraw fee income (`total_amount − amount`) on successful withdraws
- * in [from, to]. Falls back to 0 fee per row if the older schema lacks
- * `total_amount` (in which case there's effectively no recorded fee).
+ * Sum of withdraw fee income (`total_amount − amount`) across every
+ * withdraw row in [from, to], regardless of status. The platform records
+ * the fee via `BusinessTransactionWithdrawFee` at creation time (same
+ * atomic block as the wallet debit), and no reversal code exists, so the
+ * fee is earned immediately per row.
+ *
+ * Returns 0 if the `total_amount` column doesn't exist (pre-0044).
  */
 export async function fetchWithdrawFeeSum(opts: SumOpts): Promise<number> {
   const client = getRetohubApiClient();
@@ -108,7 +127,7 @@ export async function fetchWithdrawFeeSum(opts: SumOpts): Promise<number> {
 
   const params: unknown[] = [];
   let paramIdx = 1;
-  let where = `w.type = 'withdraw' AND w.status = 'success'`;
+  let where = `w.type = 'withdraw'`;
 
   if (opts.from) {
     where += ` AND ${expr} >= $${paramIdx}::date`;
@@ -146,6 +165,12 @@ const round2 = (n: number): number => Math.round(n * 100) / 100;
  * Compute opening / period / closing accounts-payable numbers for the given
  * range. "Closing" is cumulative-from-beginning up to `to`, the metric the
  * user wants to see prominently.
+ *
+ * Reconciliation (raw positive numbers):
+ *   closing = opening + periodSellerPayout − periodWithdrawsPaid
+ *
+ * Displayed with the liability sign convention in the UI:
+ *   −closing = −opening − periodSellerPayout + periodWithdrawsPaid
  */
 export async function fetchAccountsPayableSummary(
   from: Date | string,
@@ -168,13 +193,13 @@ export async function fetchAccountsPayableSummary(
     openingWithdraws,
   ] = await Promise.all([
     fetchSellerPayoutSum({ to, timeMode }),
-    fetchWithdrawSuccessSum({ to, timeMode }),
+    fetchWithdrawGrossSum({ to, timeMode }),
     fetchWithdrawFeeSum({ to, timeMode }),
     fetchSellerPayoutSum({ from, to, timeMode }),
-    fetchWithdrawSuccessSum({ from, to, timeMode }),
+    fetchWithdrawGrossSum({ from, to, timeMode }),
     fetchWithdrawFeeSum({ from, to, timeMode }),
     fetchSellerPayoutSum({ to: dayBefore, timeMode }),
-    fetchWithdrawSuccessSum({ to: dayBefore, timeMode }),
+    fetchWithdrawGrossSum({ to: dayBefore, timeMode }),
   ]);
 
   return {

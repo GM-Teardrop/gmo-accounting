@@ -135,15 +135,16 @@ app/
 - **Columns:** Report Date, ID, User, Gross, Fee, Net, Status, Reference, Submitted, Confirmed, Created
 - **Filters:** Status (pending / waiting_confirmation / success / reject / cancel), Date range, Search (email / reference / transfer id)
 - **Summary:** Total Gross + Total Fee + Total Net + Withdraws count
-- **Accounts Payable section** (top of page): cumulative seller-payout vs. successful-withdraws balance, displayed with a liability sign convention (A/P = negative cash from the platform's POV).
-  - **Closing A/P balance** = `−(SUM(escrow base_amount on paid payments up to "to") − SUM(successful withdraws up to "to"))` — shown as a negative.
+- **Accounts Payable section** (top of page): cumulative seller-payout vs. withdraw-gross balance, displayed with a liability sign convention (A/P = negative cash from the platform's POV).
+  - **Closing A/P balance** = `−(SUM(paid escrow base_amount up to "to") − SUM(withdraw total_amount up to "to"))` — shown as a negative.
   - **Opening A/P** = same sums up to the day before "from", shown as a negative.
-  - **Period Seller Payout (−)** = paid escrow base in [from, to]; each sale increases A/P (more liability, more negative).
-  - **Period Withdraws Paid (+)** = `success` withdraws in [from, to]; paying a withdraw reduces A/P (less liability, more positive).
-  - **Withdraw Fee Income (+)** = `SUM(total_amount − amount)` on `success` withdraws in [from, to]; platform income (separate from A/P, shown alongside).
+  - **Period Seller Payout (−)** = paid escrow base in [from, to]; each sale increases A/P (more liability).
+  - **Period Withdraws (+)** = `SUM(w.total_amount)` in [from, to] across **all** withdraw rows regardless of status. Rationale: Django decrements `UsableBalance.balance` by `total_amount` at creation (`user/serializers/serializer_user_rating.py:223`) and no refund code exists, so every withdraw row represents a real reduction of what we owe the seller.
+  - **Withdraw Fee Income (+)** = `SUM(total_amount − amount)` across all withdraw rows in [from, to]; fee row is recorded atomically with the wallet debit and isn't reversed, so it's earned immediately per row.
   - Underlying API values are non-negative magnitudes; sign convention is applied at the UI layer only.
-  - Reconciliation: `Opening + (−Payout) + (+Withdraws) = Closing`
-  - Computed by `fetchAccountsPayableSummary` in `src/lib/db/retohub-payables.ts`.
+  - Reconciliation (raw): `Closing = Opening + periodSellerPayout − periodWithdraws`
+  - Reconciliation (displayed): `−Closing = −Opening − periodSellerPayout + periodWithdraws` ✓ matches expected formula `opening − total_gross + seller_payout = closing`
+  - Computed by `fetchAccountsPayableSummary` in `src/lib/db/retohub-payables.ts`. Uses `fetchWithdrawGrossSum` (falls back to `amount` on pre-0044 schemas where `total_amount` column doesn't exist).
 
 ### Sales Breakdown Report (`/reports/sales-breakdown`)
 - **Data source:** `retohub-api` DB, queried at **TransactionItem level** (not Payment level)
@@ -334,3 +335,4 @@ See `app/package.json`. Key: next, react, @prisma/client, prisma, recharts, zod,
 - 2026-04-15: Retohub Withdraws — schema-drift resilience via information_schema column probe (handles DBs below migration 0045).
 - 2026-04-15: Retohub Withdraws — Accounts Payable section: cumulative-from-beginning closing balance (paid escrow seller-payout − successful withdraws) plus opening balance, period payout (+) and period withdraws paid (−). New helper `src/lib/db/retohub-payables.ts`.
 - 2026-04-15: Retohub Withdraws — switched A/P display to liability sign convention (closing/opening shown as negative). Period Seller Payout now `−` (increases liability), Period Withdraws Paid now `+` (reduces liability). Added Withdraw Fee Income card (`SUM(total_amount − amount)` on success withdraws).
+- 2026-04-15: Retohub Withdraws A/P reconciliation fix — withdraw deduction now uses `SUM(total_amount)` (gross) instead of `amount` (net) and includes withdraws of **all** statuses, not just `success`. Rationale: Django decrements the wallet by `total_amount` at withdraw creation (status=pending) with no refund code in the codebase. Fee income likewise counts all statuses since the `BusinessTransactionWithdrawFee` row is created atomically with the wallet debit. Renamed helper `fetchWithdrawSuccessSum` → `fetchWithdrawGrossSum`.
