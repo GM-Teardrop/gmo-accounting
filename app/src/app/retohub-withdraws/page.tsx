@@ -169,31 +169,31 @@ export default function RetohubWithdrawsPage() {
           <span className="text-[10px] text-gray-600">balance before period</span>
         </div>
         <div className="bg-gray-900 border border-gray-800 rounded-lg px-4 py-3 flex flex-col gap-0.5">
-          <span className="text-xs text-gray-500 uppercase tracking-wide">Period Seller Payout (+)</span>
+          <span className="text-xs text-gray-500 uppercase tracking-wide">Period Seller Payout (−)</span>
           {loading ? (
             <div className="h-6 w-28 bg-gray-800 rounded animate-pulse" />
           ) : (
-            <span className="text-lg font-semibold text-emerald-300">+{formatAmount(ap?.periodSellerPayout ?? 0)}</span>
+            <span className="text-lg font-semibold text-rose-300">−{formatAmount(ap?.periodSellerPayout ?? 0)}</span>
           )}
-          <span className="text-[10px] text-gray-600">escrow base_amount on paid sales</span>
+          <span className="text-[10px] text-gray-600">each sale increases debt</span>
         </div>
         <div className="bg-gray-900 border border-gray-800 rounded-lg px-4 py-3 flex flex-col gap-0.5">
-          <span className="text-xs text-gray-500 uppercase tracking-wide">Period Withdraws (−)</span>
+          <span className="text-xs text-gray-500 uppercase tracking-wide">Period Withdraws (+)</span>
           {loading ? (
             <div className="h-6 w-28 bg-gray-800 rounded animate-pulse" />
           ) : (
-            <span className="text-lg font-semibold text-rose-300">−{formatAmount(ap?.periodWithdrawsPaid ?? 0)}</span>
+            <span className="text-lg font-semibold text-emerald-300">+{formatAmount(ap?.periodWithdrawsPaid ?? 0)}</span>
           )}
-          <span className="text-[10px] text-gray-600">net `amount` paid to bank</span>
+          <span className="text-[10px] text-gray-600">net `amount` to bank, reduces debt</span>
         </div>
         <div className="bg-gray-900 border border-gray-800 rounded-lg px-4 py-3 flex flex-col gap-0.5">
-          <span className="text-xs text-gray-500 uppercase tracking-wide">Period Withdraw Fee (−)</span>
+          <span className="text-xs text-gray-500 uppercase tracking-wide">Period Withdraw Fee (+)</span>
           {loading ? (
             <div className="h-6 w-28 bg-gray-800 rounded animate-pulse" />
           ) : (
-            <span className="text-lg font-semibold text-rose-300">−{formatAmount(ap?.periodWithdrawFeeIncome ?? 0)}</span>
+            <span className="text-lg font-semibold text-emerald-300">+{formatAmount(ap?.periodWithdrawFeeIncome ?? 0)}</span>
           )}
-          <span className="text-[10px] text-gray-600">total_amount − amount (platform income)</span>
+          <span className="text-[10px] text-gray-600">fee portion of withdraw, also reduces debt</span>
         </div>
       </div>
 
