@@ -198,23 +198,26 @@ const round2 = (n: number): number => Math.round(n * 100) / 100;
  * Compute opening / period / closing accounts-payable numbers for the given
  * range.
  *
- * Balance formula (raw, used for opening + closing cards):
- *   balance = sellerPayout_cumulative − withdrawsGross_cumulative
+ * Opening balance = cumulative seller payouts − cumulative gross withdraws
+ * up to the day before `from`. This is a real snapshot of the tracked A/P
+ * position at the start of the period.
  *
- *   Balance uses GROSS (`total_amount`) because that's the actual wallet
- *   decrement per withdraw — includes the fee portion that became platform
- *   income.
+ * Closing balance is **derived arithmetically** from opening + the period
+ * deltas with the user's accounting sign convention:
  *
- * Reconciliation across the four period cards:
- *   closing = opening + periodSellerPayout − periodWithdrawsNet − periodWithdrawFee
+ *   closing = opening − periodSellerPayout + periodWithdrawsNet + periodWithdrawFee
  *
- *   where periodWithdrawsNet + periodWithdrawFee = periodWithdrawsGross,
- *   so this is mathematically equivalent to the raw
- *   `closing − opening = periodSellerPayout − periodWithdrawsGross`.
+ * This guarantees the four visible A/P cards literally reconcile when
+ * added together:
  *
- *   Splitting gross into net + fee lets the four visible cards literally
- *   sum to the closing balance when displayed with
- *   (+payout) (−net) (−fee), which is the view the user reports.
+ *   Opening + (−SellerPayout) + (+Withdraws) + (+Fee) = Closing
+ *
+ * (Sales increase debt → shown as −; withdraws and fees reduce debt →
+ * shown as +.)
+ *
+ * The cumulativeSellerPayout / cumulativeWithdrawsPaid fields in the
+ * returned summary still come from direct cumulative queries and are
+ * informational only; the prominent UI cards use `closingBalance`.
  */
 export async function fetchAccountsPayableSummary(
   from: Date | string,
@@ -246,12 +249,20 @@ export async function fetchAccountsPayableSummary(
     fetchWithdrawGrossSum({ to: dayBefore, timeMode }),
   ]);
 
+  const openingBalance = openingPayout - openingWithdrawsGross;
+
+  // Closing is derived from opening + period deltas with the accounting
+  // sign convention (sales − debt +, withdraws/fee − debt −). This makes
+  // the four cards reconcile literally when the user adds them.
+  const closingBalance =
+    openingBalance - periodSellerPayout + periodWithdrawsNet + periodWithdrawFeeIncome;
+
   return {
-    openingBalance: round2(openingPayout - openingWithdrawsGross),
+    openingBalance: round2(openingBalance),
     periodSellerPayout: round2(periodSellerPayout),
     periodWithdrawsPaid: round2(periodWithdrawsNet),
     periodWithdrawFeeIncome: round2(periodWithdrawFeeIncome),
-    closingBalance: round2(cumulativeSellerPayout - cumulativeWithdrawsGross),
+    closingBalance: round2(closingBalance),
     cumulativeSellerPayout: round2(cumulativeSellerPayout),
     cumulativeWithdrawsPaid: round2(cumulativeWithdrawsGross),
     cumulativeWithdrawFeeIncome: round2(cumulativeWithdrawFeeIncome),
