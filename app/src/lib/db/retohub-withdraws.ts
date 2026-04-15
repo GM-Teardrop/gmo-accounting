@@ -151,3 +151,84 @@ export async function fetchRetohubWithdraws(
     };
   });
 }
+
+export interface MonthlyWithdrawRow {
+  month: string; // YYYY-MM
+  gross: number;
+  net: number;
+  fee: number;
+  count: number;
+}
+
+export interface MonthlyWithdrawFilter {
+  dateRange?: { from: Date; to: Date };
+  timeMode?: TimeMode;
+}
+
+/**
+ * Monthly aggregation of withdraw transactions for the Monthly Summary
+ * report. Returns one row per month in [from, to]. All statuses included
+ * (wallet is decremented at creation; no refund code exists).
+ *
+ * `gross` uses `total_amount` when the column exists (migration 0044+),
+ * otherwise falls back to `amount`. Fee is the difference.
+ */
+export async function computeMonthlyWithdraws(
+  filter?: MonthlyWithdrawFilter,
+): Promise<MonthlyWithdrawRow[]> {
+  const client = getRetohubApiClient();
+  const cols = await getWalletTxColumns(client);
+  const hasTotal = cols.has("total_amount");
+
+  const mode = filter?.timeMode ?? "localbank";
+  const reportDateExpr =
+    mode === "utc"
+      ? `DATE(w.created_at AT TIME ZONE 'UTC')`
+      : mode === "local"
+      ? `DATE(w.created_at AT TIME ZONE 'Asia/Bangkok')`
+      : `DATE((w.created_at AT TIME ZONE 'Asia/Bangkok') + INTERVAL '60 minutes')`;
+
+  // total_amount falls back to w.amount on pre-0044 schemas (fee = 0 then)
+  const grossExpr = hasTotal ? "w.total_amount" : "w.amount";
+  const feeExpr = hasTotal ? "(w.total_amount - w.amount)" : "0";
+
+  const params: unknown[] = [];
+  let paramIdx = 1;
+  let where = `w.type = 'withdraw'`;
+
+  if (filter?.dateRange) {
+    const fromStr = filter.dateRange.from instanceof Date
+      ? filter.dateRange.from.toISOString().slice(0, 10)
+      : String(filter.dateRange.from);
+    const toStr = filter.dateRange.to instanceof Date
+      ? filter.dateRange.to.toISOString().slice(0, 10)
+      : String(filter.dateRange.to);
+    where += ` AND ${reportDateExpr} >= $${paramIdx}::date AND ${reportDateExpr} <= $${paramIdx + 1}::date`;
+    params.push(fromStr, toStr);
+    paramIdx += 2;
+  }
+
+  const sql = `
+    SELECT
+      TO_CHAR(DATE_TRUNC('month', ${reportDateExpr}), 'YYYY-MM') AS month,
+      COUNT(*)::int AS tx_count,
+      COALESCE(SUM(${grossExpr}), 0) AS gross,
+      COALESCE(SUM(w.amount), 0) AS net,
+      COALESCE(SUM(${feeExpr}), 0) AS fee
+    FROM user_wallettransaction w
+    WHERE ${where}
+    GROUP BY month
+    ORDER BY month
+  `;
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rows: any[] = await client.$queryRawUnsafe(sql, ...params);
+
+  return rows.map((r): MonthlyWithdrawRow => ({
+    month: String(r.month ?? ""),
+    gross: round2(Number(r.gross ?? 0)),
+    net: round2(Number(r.net ?? 0)),
+    fee: round2(Number(r.fee ?? 0)),
+    count: Number(r.tx_count ?? 0),
+  }));
+}

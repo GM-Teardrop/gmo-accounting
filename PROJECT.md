@@ -158,13 +158,19 @@ app/
 - **Summary:** GMV, Commission, Payment Fees, Platform Revenue, Seller Payout, Item count
 
 ### Monthly Summary Report (`/reports/monthly-summary`)
-- **Data source:** `retohub-api` DB (same as Sales Breakdown), will add retohub-vendor later
-- **Aggregation:** Monthly, broken down by project → category → item type
-- **Project resolution:** mapping override (app DB `project_mappings`) > game name (escrow) / store name (official)
-- **Columns:** Gross Received, GMV, Commission, Payment Fees, Partner Share, Platform Revenue, Seller Payout, Transactions
-- **Partner share:** deducted from commission per project based on `config/partner-shares.json` (edit via Settings → Partner Shares). `platformRevenue = commission + paymentFees - partnerShare`.
-- **UI:** Expandable rows — month → project → category → type
-- **Grand total row** when multiple months shown
+- **Data sources:** `retohub-api` DB — two tables on one page (sales breakdown + withdraws)
+- **Sales table**
+  - **Aggregation:** Monthly, broken down by project → category → item type
+  - **Project resolution:** mapping override (app DB `project_mappings`) > game name (escrow) / store name (official)
+  - **Columns:** Gross Received, GMV, Commission, Payment Fees, Partner Share, Platform Revenue, Seller Payout, Transactions
+  - **Partner share:** deducted from commission per project based on `config/partner-shares.json` (edit via Settings → Partner Shares). `platformRevenue = commission + paymentFees - partnerShare`.
+  - **UI:** Expandable rows — month → project → category → type
+  - **Grand total row** when multiple months shown
+- **Withdraws table** (below the sales table, `computeMonthlyWithdraws` in `src/lib/db/retohub-withdraws.ts`)
+  - One row per month of `user_wallettransaction` where `type='withdraw'` (all statuses)
+  - **Columns:** Period, Gross (`total_amount`), Net to Bank (`amount`), Fee Income (`total_amount − amount`), Count
+  - Schema-drift safe: falls back to `amount` for gross and 0 for fee when `total_amount` column is absent
+  - Grand total row when multiple months shown
 
 ### Dashboard (`/`)
 - **Data source:** gmo-gateway only (primary source of truth for received amounts)
@@ -338,3 +344,4 @@ See `app/package.json`. Key: next, react, @prisma/client, prisma, recharts, zod,
 - 2026-04-15: Retohub Withdraws A/P card signs flipped to reconcile literally: `Opening + (+Payout) + (−Net Withdraws) + (−Fee) = Closing`. Balance math still uses gross total_amount internally; the period card is split into net (`amount`) + fee (`total_amount − amount`) so the four visible cards sum to closing. Added `fetchWithdrawNetSum` helper.
 - 2026-04-15: Retohub Withdraws A/P — switched to explicit **accounting-view** sign convention. A/P is debt (shown as negative). Seller Payout now `−` (sales increase debt), Period Withdraws (net) now `+` (reduces debt), Period Withdraw Fee now `+` (also reduces debt since it came out of the seller's wallet). UI-only change; underlying magnitudes unchanged.
 - 2026-04-15: Retohub Withdraws A/P — Closing balance now **derived** from `opening − periodPayout + periodNet + periodFee` instead of a separate cumulative query, so the four visible cards literally reconcile under the accounting sign convention. Fixes the mismatch where closing was computed from `cumPayout − cumGross` and moved in the opposite direction from the user's signs.
+- 2026-04-15: Monthly Summary — added a second Withdraws table below the sales breakdown. Monthly rows from `user_wallettransaction` (all statuses) with Gross / Net to Bank / Fee Income / Count + grand total. New helper `computeMonthlyWithdraws` in `src/lib/db/retohub-withdraws.ts`; the `/api/reports/monthly-summary` route now returns `{ data, withdraws }`.

@@ -4,6 +4,10 @@ import {
   computeMonthlySummary,
   type SalesBreakdownFilter,
 } from "@/lib/db/retohub-api-items";
+import {
+  computeMonthlyWithdraws,
+  type MonthlyWithdrawFilter,
+} from "@/lib/db/retohub-withdraws";
 import { loadPartnerSharesMap } from "@/lib/partner-shares";
 import type { TimeMode } from "@/lib/types";
 
@@ -29,7 +33,13 @@ export async function GET(request: NextRequest) {
     const partnerShares = loadPartnerSharesMap();
     const months = computeMonthlySummary(items, partnerShares);
 
-    return NextResponse.json({ data: months });
+    const withdrawFilter: MonthlyWithdrawFilter = {
+      timeMode: filter.timeMode,
+      dateRange: filter.dateRange,
+    };
+    const withdraws = await computeMonthlyWithdraws(withdrawFilter);
+
+    return NextResponse.json({ data: months, withdraws });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "Failed to fetch monthly summary";
     return NextResponse.json({ error: msg }, { status: 500 });
