@@ -88,13 +88,56 @@ export async function fetchWithdrawSuccessSum(opts: SumOpts): Promise<number> {
   return Number(rows[0]?.total ?? 0);
 }
 
+/**
+ * Sum of withdraw fee income (`total_amount − amount`) on successful withdraws
+ * in [from, to]. Falls back to 0 fee per row if the older schema lacks
+ * `total_amount` (in which case there's effectively no recorded fee).
+ */
+export async function fetchWithdrawFeeSum(opts: SumOpts): Promise<number> {
+  const client = getRetohubApiClient();
+  const mode = opts.timeMode ?? "localbank";
+  const expr = reportDateExpr("w.created_at", mode);
+
+  // Probe column existence so DBs below migration 0044 don't error.
+  const colRows: Array<{ column_name: string }> = await client.$queryRawUnsafe(
+    `SELECT column_name FROM information_schema.columns
+     WHERE table_schema = 'public' AND table_name = 'user_wallettransaction' AND column_name = 'total_amount'`,
+  );
+  const hasTotal = colRows.length > 0;
+  if (!hasTotal) return 0;
+
+  const params: unknown[] = [];
+  let paramIdx = 1;
+  let where = `w.type = 'withdraw' AND w.status = 'success'`;
+
+  if (opts.from) {
+    where += ` AND ${expr} >= $${paramIdx}::date`;
+    params.push(toDateStr(opts.from));
+    paramIdx++;
+  }
+  where += ` AND ${expr} <= $${paramIdx}::date`;
+  params.push(toDateStr(opts.to));
+
+  const sql = `
+    SELECT COALESCE(SUM(w.total_amount - w.amount), 0) AS total
+    FROM user_wallettransaction w
+    WHERE ${where}
+  `;
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rows: any[] = await client.$queryRawUnsafe(sql, ...params);
+  return Number(rows[0]?.total ?? 0);
+}
+
 export interface AccountsPayableSummary {
   openingBalance: number;
   periodSellerPayout: number;
   periodWithdrawsPaid: number;
+  periodWithdrawFeeIncome: number;
   closingBalance: number;
   cumulativeSellerPayout: number;
   cumulativeWithdrawsPaid: number;
+  cumulativeWithdrawFeeIncome: number;
 }
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
@@ -117,15 +160,19 @@ export async function fetchAccountsPayableSummary(
   const [
     cumulativeSellerPayout,
     cumulativeWithdrawsPaid,
+    cumulativeWithdrawFeeIncome,
     periodSellerPayout,
     periodWithdrawsPaid,
+    periodWithdrawFeeIncome,
     openingPayout,
     openingWithdraws,
   ] = await Promise.all([
     fetchSellerPayoutSum({ to, timeMode }),
     fetchWithdrawSuccessSum({ to, timeMode }),
+    fetchWithdrawFeeSum({ to, timeMode }),
     fetchSellerPayoutSum({ from, to, timeMode }),
     fetchWithdrawSuccessSum({ from, to, timeMode }),
+    fetchWithdrawFeeSum({ from, to, timeMode }),
     fetchSellerPayoutSum({ to: dayBefore, timeMode }),
     fetchWithdrawSuccessSum({ to: dayBefore, timeMode }),
   ]);
@@ -134,8 +181,10 @@ export async function fetchAccountsPayableSummary(
     openingBalance: round2(openingPayout - openingWithdraws),
     periodSellerPayout: round2(periodSellerPayout),
     periodWithdrawsPaid: round2(periodWithdrawsPaid),
+    periodWithdrawFeeIncome: round2(periodWithdrawFeeIncome),
     closingBalance: round2(cumulativeSellerPayout - cumulativeWithdrawsPaid),
     cumulativeSellerPayout: round2(cumulativeSellerPayout),
     cumulativeWithdrawsPaid: round2(cumulativeWithdrawsPaid),
+    cumulativeWithdrawFeeIncome: round2(cumulativeWithdrawFeeIncome),
   };
 }

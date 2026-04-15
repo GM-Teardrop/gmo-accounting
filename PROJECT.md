@@ -135,13 +135,15 @@ app/
 - **Columns:** Report Date, ID, User, Gross, Fee, Net, Status, Reference, Submitted, Confirmed, Created
 - **Filters:** Status (pending / waiting_confirmation / success / reject / cancel), Date range, Search (email / reference / transfer id)
 - **Summary:** Total Gross + Total Fee + Total Net + Withdraws count
-- **Accounts Payable section** (top of page): cumulative seller-payout vs. successful-withdraws balance.
-  - **Closing A/P balance** = `SUM(escrow base_amount on paid payments up to "to") − SUM(successful withdraws up to "to")`
-  - **Opening A/P** = same sums up to the day before "from"
-  - **Period Seller Payout (+)** = paid escrow base in [from, to]
-  - **Period Withdraws Paid (−)** = `success` withdraws in [from, to]
-  - Sanity: `Opening + PeriodPayout − PeriodWithdraws = Closing`
-  - Computed by `fetchAccountsPayableSummary` in `src/lib/db/retohub-payables.ts`
+- **Accounts Payable section** (top of page): cumulative seller-payout vs. successful-withdraws balance, displayed with a liability sign convention (A/P = negative cash from the platform's POV).
+  - **Closing A/P balance** = `−(SUM(escrow base_amount on paid payments up to "to") − SUM(successful withdraws up to "to"))` — shown as a negative.
+  - **Opening A/P** = same sums up to the day before "from", shown as a negative.
+  - **Period Seller Payout (−)** = paid escrow base in [from, to]; each sale increases A/P (more liability, more negative).
+  - **Period Withdraws Paid (+)** = `success` withdraws in [from, to]; paying a withdraw reduces A/P (less liability, more positive).
+  - **Withdraw Fee Income (+)** = `SUM(total_amount − amount)` on `success` withdraws in [from, to]; platform income (separate from A/P, shown alongside).
+  - Underlying API values are non-negative magnitudes; sign convention is applied at the UI layer only.
+  - Reconciliation: `Opening + (−Payout) + (+Withdraws) = Closing`
+  - Computed by `fetchAccountsPayableSummary` in `src/lib/db/retohub-payables.ts`.
 
 ### Sales Breakdown Report (`/reports/sales-breakdown`)
 - **Data source:** `retohub-api` DB, queried at **TransactionItem level** (not Payment level)
@@ -331,3 +333,4 @@ See `app/package.json`. Key: next, react, @prisma/client, prisma, recharts, zod,
 - 2026-04-15: Added Retohub Withdraws report (`/retohub-withdraws`) under Data Sources — reads `user_wallettransaction` (type=withdraw) joined to `user_wallet`/`user_user`. Shows gross / fee / net per withdraw with status filters and date range.
 - 2026-04-15: Retohub Withdraws — schema-drift resilience via information_schema column probe (handles DBs below migration 0045).
 - 2026-04-15: Retohub Withdraws — Accounts Payable section: cumulative-from-beginning closing balance (paid escrow seller-payout − successful withdraws) plus opening balance, period payout (+) and period withdraws paid (−). New helper `src/lib/db/retohub-payables.ts`.
+- 2026-04-15: Retohub Withdraws — switched A/P display to liability sign convention (closing/opening shown as negative). Period Seller Payout now `−` (increases liability), Period Withdraws Paid now `+` (reduces liability). Added Withdraw Fee Income card (`SUM(total_amount − amount)` on success withdraws).

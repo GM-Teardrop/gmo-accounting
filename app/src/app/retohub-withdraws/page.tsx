@@ -26,9 +26,11 @@ interface AccountsPayable {
   openingBalance: number;
   periodSellerPayout: number;
   periodWithdrawsPaid: number;
+  periodWithdrawFeeIncome: number;
   closingBalance: number;
   cumulativeSellerPayout: number;
   cumulativeWithdrawsPaid: number;
+  cumulativeWithdrawFeeIncome: number;
 }
 
 interface ApiResponse {
@@ -152,37 +154,46 @@ export default function RetohubWithdrawsPage() {
             <div className="h-7 w-40 bg-amber-900/40 rounded animate-pulse" />
           ) : (
             <span className="text-2xl font-bold text-amber-200">
-              {formatAmount(ap?.closingBalance ?? 0)} <span className="text-xs text-amber-500/70">THB</span>
+              −{formatAmount(ap?.closingBalance ?? 0)} <span className="text-xs text-amber-500/70">THB</span>
             </span>
           )}
-          <span className="text-[10px] text-amber-600/70">cumulative seller payouts − successful withdraws</span>
+          <span className="text-[10px] text-amber-600/70">liability owed to sellers</span>
         </div>
         <div className="bg-gray-900 border border-gray-800 rounded-lg px-4 py-3 flex flex-col gap-0.5">
           <span className="text-xs text-gray-500 uppercase tracking-wide">Opening A/P</span>
           {loading ? (
             <div className="h-6 w-28 bg-gray-800 rounded animate-pulse" />
           ) : (
-            <span className="text-lg font-semibold text-gray-200">{formatAmount(ap?.openingBalance ?? 0)}</span>
+            <span className="text-lg font-semibold text-gray-200">−{formatAmount(ap?.openingBalance ?? 0)}</span>
           )}
           <span className="text-[10px] text-gray-600">balance before period</span>
         </div>
         <div className="bg-gray-900 border border-gray-800 rounded-lg px-4 py-3 flex flex-col gap-0.5">
-          <span className="text-xs text-gray-500 uppercase tracking-wide">Period Seller Payout (+)</span>
+          <span className="text-xs text-gray-500 uppercase tracking-wide">Period Seller Payout (−)</span>
           {loading ? (
             <div className="h-6 w-28 bg-gray-800 rounded animate-pulse" />
           ) : (
-            <span className="text-lg font-semibold text-emerald-300">+{formatAmount(ap?.periodSellerPayout ?? 0)}</span>
+            <span className="text-lg font-semibold text-rose-300">−{formatAmount(ap?.periodSellerPayout ?? 0)}</span>
           )}
-          <span className="text-[10px] text-gray-600">paid escrow base in range</span>
+          <span className="text-[10px] text-gray-600">each sale increases A/P</span>
         </div>
         <div className="bg-gray-900 border border-gray-800 rounded-lg px-4 py-3 flex flex-col gap-0.5">
-          <span className="text-xs text-gray-500 uppercase tracking-wide">Period Withdraws Paid (−)</span>
+          <span className="text-xs text-gray-500 uppercase tracking-wide">Period Withdraws Paid (+)</span>
           {loading ? (
             <div className="h-6 w-28 bg-gray-800 rounded animate-pulse" />
           ) : (
-            <span className="text-lg font-semibold text-rose-300">−{formatAmount(ap?.periodWithdrawsPaid ?? 0)}</span>
+            <span className="text-lg font-semibold text-emerald-300">+{formatAmount(ap?.periodWithdrawsPaid ?? 0)}</span>
           )}
-          <span className="text-[10px] text-gray-600">success status only</span>
+          <span className="text-[10px] text-gray-600">reduces A/P (success only)</span>
+        </div>
+        <div className="bg-gray-900 border border-gray-800 rounded-lg px-4 py-3 flex flex-col gap-0.5">
+          <span className="text-xs text-gray-500 uppercase tracking-wide">Withdraw Fee Income (+)</span>
+          {loading ? (
+            <div className="h-6 w-28 bg-gray-800 rounded animate-pulse" />
+          ) : (
+            <span className="text-lg font-semibold text-emerald-300">+{formatAmount(ap?.periodWithdrawFeeIncome ?? 0)}</span>
+          )}
+          <span className="text-[10px] text-gray-600">platform fee on success withdraws</span>
         </div>
       </div>
 
