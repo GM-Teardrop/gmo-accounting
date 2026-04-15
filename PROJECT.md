@@ -86,6 +86,7 @@ app/
 │   │       ├── gmo-gateway.ts  # GMO Gateway raw SQL queries
 │   │       ├── retohub-api.ts  # Retohub API raw SQL queries
 │   │       ├── retohub-withdraws.ts # Retohub Withdraws (user_wallettransaction)
+│   │       ├── retohub-payables.ts # Seller payout & withdraw sums for A/P balance
 │   │       ├── retohub-vendor.ts # Retohub Vendor queries
 │   │       ├── retohub-api-items.ts # Sales Breakdown + Monthly Summary queries (item-level)
 │   │       ├── app.ts          # Memo queries
@@ -128,11 +129,19 @@ app/
 ### Retohub Withdraws Report (`/retohub-withdraws`)
 - **Data source:** `retohub-api` DB — table `user_wallettransaction` filtered to `type = 'withdraw'`
 - **Queries:** Raw SQL via `$queryRawUnsafe`, joined to `user_wallet` → `user_user` for the requester email
+- **Schema-drift safe:** probes `information_schema.columns` once and uses `NULL::type` fallbacks for optional columns added in migrations 0042/0044/0045 (`reference_no`, `total_amount`, `submitted_to_bank_at`, etc.)
 - **Amounts:** `total_amount` (gross deducted), `amount` (net paid out), fee = `total_amount - amount`
 - **Date column:** `created_at` (timestamptz, single AT TIME ZONE conversion)
 - **Columns:** Report Date, ID, User, Gross, Fee, Net, Status, Reference, Submitted, Confirmed, Created
 - **Filters:** Status (pending / waiting_confirmation / success / reject / cancel), Date range, Search (email / reference / transfer id)
 - **Summary:** Total Gross + Total Fee + Total Net + Withdraws count
+- **Accounts Payable section** (top of page): cumulative seller-payout vs. successful-withdraws balance.
+  - **Closing A/P balance** = `SUM(escrow base_amount on paid payments up to "to") − SUM(successful withdraws up to "to")`
+  - **Opening A/P** = same sums up to the day before "from"
+  - **Period Seller Payout (+)** = paid escrow base in [from, to]
+  - **Period Withdraws Paid (−)** = `success` withdraws in [from, to]
+  - Sanity: `Opening + PeriodPayout − PeriodWithdraws = Closing`
+  - Computed by `fetchAccountsPayableSummary` in `src/lib/db/retohub-payables.ts`
 
 ### Sales Breakdown Report (`/reports/sales-breakdown`)
 - **Data source:** `retohub-api` DB, queried at **TransactionItem level** (not Payment level)
@@ -320,3 +329,5 @@ See `app/package.json`. Key: next, react, @prisma/client, prisma, recharts, zod,
 - 2026-04-15: Added per-project Partner Share setting (`config/partner-shares.json`, Settings → Partner Shares). Monthly Summary has a new Partner Share column; Platform Revenue now = commission + paymentFees - partnerShare. Seeded I Love Burger = 50%, Reto Hub = 0%.
 - 2026-04-15: Monthly Summary — display partner share % next to project name (e.g. "I Love Burger (50% share)"). All amounts in Sales Breakdown / Monthly Summary aggregations rounded to 2 decimals via `round2` helper to avoid float-sum drift.
 - 2026-04-15: Added Retohub Withdraws report (`/retohub-withdraws`) under Data Sources — reads `user_wallettransaction` (type=withdraw) joined to `user_wallet`/`user_user`. Shows gross / fee / net per withdraw with status filters and date range.
+- 2026-04-15: Retohub Withdraws — schema-drift resilience via information_schema column probe (handles DBs below migration 0045).
+- 2026-04-15: Retohub Withdraws — Accounts Payable section: cumulative-from-beginning closing balance (paid escrow seller-payout − successful withdraws) plus opening balance, period payout (+) and period withdraws paid (−). New helper `src/lib/db/retohub-payables.ts`.

@@ -22,12 +22,22 @@ interface Withdraw {
   reportingDate: string;
 }
 
+interface AccountsPayable {
+  openingBalance: number;
+  periodSellerPayout: number;
+  periodWithdrawsPaid: number;
+  closingBalance: number;
+  cumulativeSellerPayout: number;
+  cumulativeWithdrawsPaid: number;
+}
+
 interface ApiResponse {
   data: Withdraw[];
   total: number;
   totalAmount: number;
   totalFee: number;
   totalNet: number;
+  accountsPayable: AccountsPayable | null;
   page: number;
   limit: number;
   totalPages: number;
@@ -56,6 +66,7 @@ export default function RetohubWithdrawsPage() {
   const [totalAmount, setTotalAmount] = useState(0);
   const [totalFee, setTotalFee] = useState(0);
   const [totalNet, setTotalNet] = useState(0);
+  const [ap, setAp] = useState<AccountsPayable | null>(null);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -99,6 +110,7 @@ export default function RetohubWithdrawsPage() {
           setTotalAmount(res.totalAmount ?? 0);
           setTotalFee(res.totalFee ?? 0);
           setTotalNet(res.totalNet ?? 0);
+          setAp(res.accountsPayable ?? null);
           setTotalPages(res.totalPages);
           setError(null);
         }
@@ -131,6 +143,48 @@ export default function RetohubWithdrawsPage() {
           {error}
         </div>
       )}
+
+      {/* Accounts Payable bar */}
+      <div className="flex gap-4 mb-3 flex-wrap">
+        <div className="bg-amber-950/40 border border-amber-800/60 rounded-lg px-4 py-3 flex flex-col gap-0.5 min-w-[220px]">
+          <span className="text-xs text-amber-500/80 uppercase tracking-wide">A/P Balance (closing)</span>
+          {loading ? (
+            <div className="h-7 w-40 bg-amber-900/40 rounded animate-pulse" />
+          ) : (
+            <span className="text-2xl font-bold text-amber-200">
+              {formatAmount(ap?.closingBalance ?? 0)} <span className="text-xs text-amber-500/70">THB</span>
+            </span>
+          )}
+          <span className="text-[10px] text-amber-600/70">cumulative seller payouts − successful withdraws</span>
+        </div>
+        <div className="bg-gray-900 border border-gray-800 rounded-lg px-4 py-3 flex flex-col gap-0.5">
+          <span className="text-xs text-gray-500 uppercase tracking-wide">Opening A/P</span>
+          {loading ? (
+            <div className="h-6 w-28 bg-gray-800 rounded animate-pulse" />
+          ) : (
+            <span className="text-lg font-semibold text-gray-200">{formatAmount(ap?.openingBalance ?? 0)}</span>
+          )}
+          <span className="text-[10px] text-gray-600">balance before period</span>
+        </div>
+        <div className="bg-gray-900 border border-gray-800 rounded-lg px-4 py-3 flex flex-col gap-0.5">
+          <span className="text-xs text-gray-500 uppercase tracking-wide">Period Seller Payout (+)</span>
+          {loading ? (
+            <div className="h-6 w-28 bg-gray-800 rounded animate-pulse" />
+          ) : (
+            <span className="text-lg font-semibold text-emerald-300">+{formatAmount(ap?.periodSellerPayout ?? 0)}</span>
+          )}
+          <span className="text-[10px] text-gray-600">paid escrow base in range</span>
+        </div>
+        <div className="bg-gray-900 border border-gray-800 rounded-lg px-4 py-3 flex flex-col gap-0.5">
+          <span className="text-xs text-gray-500 uppercase tracking-wide">Period Withdraws Paid (−)</span>
+          {loading ? (
+            <div className="h-6 w-28 bg-gray-800 rounded animate-pulse" />
+          ) : (
+            <span className="text-lg font-semibold text-rose-300">−{formatAmount(ap?.periodWithdrawsPaid ?? 0)}</span>
+          )}
+          <span className="text-[10px] text-gray-600">success status only</span>
+        </div>
+      </div>
 
       {/* Summary bar */}
       <div className="flex gap-4 mb-4 flex-wrap">

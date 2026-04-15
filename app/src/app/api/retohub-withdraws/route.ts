@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fetchRetohubWithdraws, type WithdrawFilter } from "@/lib/db/retohub-withdraws";
+import { fetchAccountsPayableSummary } from "@/lib/db/retohub-payables";
 import type { TimeMode } from "@/lib/types";
 
 export async function GET(request: NextRequest) {
@@ -34,12 +35,24 @@ export async function GET(request: NextRequest) {
     const totalFee = round2(rows.reduce((s, r) => s + r.fee, 0));
     const totalNet = round2(rows.reduce((s, r) => s + r.netAmount, 0));
 
+    // Accounts payable: only meaningful when a date range is set, since the
+    // closing balance is the cumulative seller-payout − successful-withdraws
+    // up to the end of the range.
+    const accountsPayable = filter.dateRange
+      ? await fetchAccountsPayableSummary(
+          filter.dateRange.from,
+          filter.dateRange.to,
+          filter.timeMode ?? "localbank",
+        )
+      : null;
+
     return NextResponse.json({
       data: paginated,
       total: rows.length,
       totalAmount,
       totalFee,
       totalNet,
+      accountsPayable,
       page,
       limit,
       totalPages: Math.ceil(rows.length / limit),
