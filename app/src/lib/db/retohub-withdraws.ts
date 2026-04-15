@@ -26,10 +26,33 @@ export interface WithdrawFilter {
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 
+// Cache of which optional columns exist in user_wallettransaction on the
+// live DB — the schema drifts between migration levels, so we probe once.
+let _columnsCache: Set<string> | null = null;
+
+async function getWalletTxColumns(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  client: any,
+): Promise<Set<string>> {
+  if (_columnsCache) return _columnsCache;
+  const rows: Array<{ column_name: string }> = await client.$queryRawUnsafe(
+    `SELECT column_name FROM information_schema.columns
+     WHERE table_schema = 'public' AND table_name = 'user_wallettransaction'`,
+  );
+  _columnsCache = new Set(rows.map((r) => r.column_name));
+  return _columnsCache;
+}
+
+function colOrNull(cols: Set<string>, name: string, cast: string): string {
+  return cols.has(name) ? `w.${name}` : `NULL::${cast}`;
+}
+
 export async function fetchRetohubWithdraws(
   filter?: WithdrawFilter,
 ): Promise<WithdrawRow[]> {
   const client = getRetohubApiClient();
+
+  const cols = await getWalletTxColumns(client);
 
   // user_wallettransaction.created_at is timestamptz (Django default) —
   // single AT TIME ZONE conversion, same pattern as other retohub-api queries.
@@ -41,18 +64,31 @@ export async function fetchRetohubWithdraws(
       ? `DATE(w.created_at AT TIME ZONE 'Asia/Bangkok')`
       : `DATE((w.created_at AT TIME ZONE 'Asia/Bangkok') + INTERVAL '60 minutes')`;
 
+  // total_amount was added in migration 0044; if absent fall back to amount.
+  const totalAmountExpr = cols.has("total_amount") ? `w.total_amount` : `w.amount`;
+  const referenceNoExpr = colOrNull(cols, "reference_no", "text");
+  const transferTxIdExpr = colOrNull(cols, "transfer_transaction_id", "text");
+  const descriptionExpr = colOrNull(cols, "description", "text");
+  const submittedExpr = colOrNull(cols, "submitted_to_bank_at", "timestamptz");
+  const confirmedExpr = colOrNull(cols, "bank_transfer_confirmed_at", "timestamptz");
+
+  // Search is limited to whichever columns exist.
+  const searchExprs: string[] = ["u.email ILIKE $PARAM"];
+  if (cols.has("reference_no")) searchExprs.push("w.reference_no ILIKE $PARAM");
+  if (cols.has("transfer_transaction_id")) searchExprs.push("w.transfer_transaction_id ILIKE $PARAM");
+
   let sql = `
     SELECT w.id,
            w.amount,
-           w.total_amount,
+           ${totalAmountExpr} AS total_amount,
            w.type,
            w.status,
-           w.description,
-           w.reference_no,
-           w.transfer_transaction_id,
+           ${descriptionExpr} AS description,
+           ${referenceNoExpr} AS reference_no,
+           ${transferTxIdExpr} AS transfer_transaction_id,
            w.created_at,
-           w.submitted_to_bank_at,
-           w.bank_transfer_confirmed_at,
+           ${submittedExpr} AS submitted_to_bank_at,
+           ${confirmedExpr} AS bank_transfer_confirmed_at,
            u.email AS user_email,
            ${reportDateExpr} AS reporting_date
     FROM user_wallettransaction w
@@ -81,7 +117,8 @@ export async function fetchRetohubWithdraws(
   }
 
   if (filter?.search) {
-    sql += ` AND (u.email ILIKE $${paramIndex} OR w.reference_no ILIKE $${paramIndex} OR w.transfer_transaction_id ILIKE $${paramIndex})`;
+    const rendered = searchExprs.map((e) => e.replace("$PARAM", `$${paramIndex}`)).join(" OR ");
+    sql += ` AND (${rendered})`;
     params.push(`%${filter.search}%`);
     paramIndex++;
   }
