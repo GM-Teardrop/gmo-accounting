@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, List, ShoppingCart, Package, Settings, Database, FileBarChart, CalendarRange, Map, Percent } from "lucide-react";
+import { LayoutDashboard, List, ShoppingCart, Package, Settings, Database, FileBarChart, CalendarRange, Map, Percent, Banknote } from "lucide-react";
 
 interface NavLink {
   href: string;
@@ -26,6 +26,7 @@ const sections: NavSection[] = [
     links: [
       { href: "/transactions", label: "Payment Gateway", icon: List },
       { href: "/retohub-api", label: "Retohub API", icon: ShoppingCart },
+      { href: "/retohub-withdraws", label: "Retohub Withdraws", icon: Banknote },
       { href: "/retohub-vendor", label: "Retohub Vendor", icon: Package },
     ],
   },

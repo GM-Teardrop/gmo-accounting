@@ -56,6 +56,7 @@ app/
 │   │   ├── page.tsx            # Dashboard (summary from gmo-gateway)
 │   │   ├── transactions/page.tsx # Payment Gateway report
 │   │   ├── retohub-api/page.tsx  # Retohub API report
+│   │   ├── retohub-withdraws/page.tsx # Retohub Withdraws report
 │   │   ├── retohub-vendor/page.tsx # Retohub Vendor report
 │   │   ├── reports/sales-breakdown/page.tsx # Sales Breakdown report (item-level)
 │   │   ├── reports/monthly-summary/page.tsx # Monthly Summary report
@@ -66,6 +67,7 @@ app/
 │   │   ├── api/summary/        # Dashboard summary endpoint
 │   │   ├── api/transactions/   # Payment Gateway data endpoint
 │   │   ├── api/retohub-api/    # Retohub API data endpoint
+│   │   ├── api/retohub-withdraws/ # Retohub Withdraws data endpoint
 │   │   ├── api/retohub-vendor/ # Retohub Vendor data endpoint
 │   │   ├── api/reports/sales-breakdown/ # Sales Breakdown data endpoint
 │   │   ├── api/reports/monthly-summary/ # Monthly Summary data endpoint
@@ -83,6 +85,7 @@ app/
 │   │       ├── clients.ts      # Prisma multi-client manager
 │   │       ├── gmo-gateway.ts  # GMO Gateway raw SQL queries
 │   │       ├── retohub-api.ts  # Retohub API raw SQL queries
+│   │       ├── retohub-withdraws.ts # Retohub Withdraws (user_wallettransaction)
 │   │       ├── retohub-vendor.ts # Retohub Vendor queries
 │   │       ├── retohub-api-items.ts # Sales Breakdown + Monthly Summary queries (item-level)
 │   │       ├── app.ts          # Memo queries
@@ -121,6 +124,15 @@ app/
 - **Columns:** Report Date, Reto Payment Id, Payment Id (GMO UUID from paymentqrcode), Paid Date, Created, Amount, Fee, Discount, Status, Gateway, Method, Note
 - **Filters:** Gateway (item type), Status (default: paid), Date range, Search
 - **Summary:** Total Amount + Payment count (filtered results only)
+
+### Retohub Withdraws Report (`/retohub-withdraws`)
+- **Data source:** `retohub-api` DB — table `user_wallettransaction` filtered to `type = 'withdraw'`
+- **Queries:** Raw SQL via `$queryRawUnsafe`, joined to `user_wallet` → `user_user` for the requester email
+- **Amounts:** `total_amount` (gross deducted), `amount` (net paid out), fee = `total_amount - amount`
+- **Date column:** `created_at` (timestamptz, single AT TIME ZONE conversion)
+- **Columns:** Report Date, ID, User, Gross, Fee, Net, Status, Reference, Submitted, Confirmed, Created
+- **Filters:** Status (pending / waiting_confirmation / success / reject / cancel), Date range, Search (email / reference / transfer id)
+- **Summary:** Total Gross + Total Fee + Total Net + Withdraws count
 
 ### Sales Breakdown Report (`/reports/sales-breakdown`)
 - **Data source:** `retohub-api` DB, queried at **TransactionItem level** (not Payment level)
@@ -307,3 +319,4 @@ See `app/package.json`. Key: next, react, @prisma/client, prisma, recharts, zod,
 - 2026-04-15: Sales reports — 3rd-party commission = 100% of GMV (base_amount + reto_fee). Escrow commission unchanged (reto_fee only). Added `commission` field on SalesBreakdownItem.
 - 2026-04-15: Added per-project Partner Share setting (`config/partner-shares.json`, Settings → Partner Shares). Monthly Summary has a new Partner Share column; Platform Revenue now = commission + paymentFees - partnerShare. Seeded I Love Burger = 50%, Reto Hub = 0%.
 - 2026-04-15: Monthly Summary — display partner share % next to project name (e.g. "I Love Burger (50% share)"). All amounts in Sales Breakdown / Monthly Summary aggregations rounded to 2 decimals via `round2` helper to avoid float-sum drift.
+- 2026-04-15: Added Retohub Withdraws report (`/retohub-withdraws`) under Data Sources — reads `user_wallettransaction` (type=withdraw) joined to `user_wallet`/`user_user`. Shows gross / fee / net per withdraw with status filters and date range.
