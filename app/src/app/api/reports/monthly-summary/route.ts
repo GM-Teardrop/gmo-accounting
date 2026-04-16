@@ -8,6 +8,7 @@ import {
   computeMonthlyWithdraws,
   type MonthlyWithdrawFilter,
 } from "@/lib/db/retohub-withdraws";
+import { fetchVendorSalesItems } from "@/lib/db/retohub-vendor-items";
 import { loadPartnerSharesMap } from "@/lib/partner-shares";
 import type { TimeMode } from "@/lib/types";
 
@@ -29,7 +30,11 @@ export async function GET(request: NextRequest) {
     const status = searchParams.getAll("status");
     filter.paymentStatus = status.length ? status : ["paid"];
 
-    const items = await fetchSalesBreakdownItems(filter);
+    const [apiItems, vendorItems] = await Promise.all([
+      fetchSalesBreakdownItems(filter),
+      fetchVendorSalesItems(filter),
+    ]);
+    const items = [...apiItems, ...vendorItems];
     const partnerShares = loadPartnerSharesMap();
     const months = computeMonthlySummary(items, partnerShares);
 

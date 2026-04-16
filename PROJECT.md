@@ -64,6 +64,7 @@ app/
 │   │   ├── settings/page.tsx   # Connection status, export/import config
 │   │   ├── settings/project-mappings/page.tsx # Project Mappings UI
 │   │   ├── settings/partner-shares/page.tsx # Partner Shares UI (per-project %)
+│   │   ├── settings/vendor-exclude-partners/page.tsx # Vendor Exclude Partners UI
 │   │   ├── api/summary/        # Dashboard summary endpoint
 │   │   ├── api/transactions/   # Payment Gateway data endpoint
 │   │   ├── api/retohub-api/    # Retohub API data endpoint
@@ -73,11 +74,13 @@ app/
 │   │   ├── api/reports/monthly-summary/ # Monthly Summary data endpoint
 │   │   ├── api/project-mappings/ # Project Mappings CRUD API
 │   │   ├── api/partner-shares/ # Partner Shares CRUD API
+│   │   ├── api/vendor-exclude-partners/ # Vendor Exclude Partners CRUD API
 │   │   └── api/config/         # Config save/export/import/status endpoints
 │   ├── lib/
 │   │   ├── crypto.ts           # AES-256-GCM + PBKDF2 + machine key
 │   │   ├── config.ts           # Read/write credentials.enc + .config files
 │   │   ├── partner-shares.ts   # Per-project partner share read/write/cache
+│   │   ├── vendor-exclude-partners.ts # Vendor excluded partner IDs config
 │   │   ├── date-utils.ts       # Timezone conversion, report date helpers
 │   │   ├── types.ts            # UnifiedTransaction, SummaryData, TimeMode, filters
 │   │   ├── hooks/              # useConfigCheck
@@ -88,6 +91,7 @@ app/
 │   │       ├── retohub-withdraws.ts # Retohub Withdraws (user_wallettransaction)
 │   │       ├── retohub-payables.ts # Seller payout & withdraw sums for A/P balance
 │   │       ├── retohub-vendor.ts # Retohub Vendor queries
+│   │       ├── retohub-vendor-items.ts # Vendor → SalesBreakdownItem[] for Monthly Summary
 │   │       ├── retohub-api-items.ts # Sales Breakdown + Monthly Summary queries (item-level)
 │   │       ├── app.ts          # Memo queries
 │   │       └── unified.ts      # Summary aggregation (gmo-gateway primary)
@@ -100,7 +104,8 @@ app/
 ├── scripts/setup.ts            # CLI credential setup
 ├── config/credentials.enc      # Encrypted local config (git-ignored)
 ├── config/project-mappings.json # Project name mappings (local JSON)
-└── config/partner-shares.json  # Per-project partner share % (local JSON)
+├── config/partner-shares.json  # Per-project partner share % (local JSON)
+└── config/vendor-exclude-partners.json # Partner IDs to exclude from vendor sales (local JSON)
 ```
 
 ## Reports
@@ -158,9 +163,11 @@ app/
 - **Summary:** GMV, Commission, Payment Fees, Platform Revenue, Seller Payout, Item count
 
 ### Monthly Summary Report (`/reports/monthly-summary`)
-- **Data sources:** `retohub-api` DB — two tables on one page (sales breakdown + withdraws)
+- **Data sources:** `retohub-api` + `retohub-vendor` DBs — two tables on one page (sales + withdraws)
 - **Sales table**
   - **Aggregation:** Monthly, broken down by project → category → item type
+  - **Data combined from:** retohub-api items (escrow + 3rd-party) + retohub-vendor `partner_transactions` (category "vendor", COMPLETED status only, excluding partner IDs from `config/vendor-exclude-partners.json` to avoid double-counting retohub-api UID items). Vendor items: GMV = `amount`, commission = `amount` (100%), sellerPayout = 0.
+  - **Vendor excludes config:** `config/vendor-exclude-partners.json` (editable via Settings → Vendor Excludes). Stores partner IDs whose transactions originated from retohub-api and are already counted in the 3rd-party category.
   - **Project resolution:** mapping override (app DB `project_mappings`) > game name (escrow) / store name (official)
   - **Columns:** Gross Received, GMV, Commission, Payment Fees, Partner Share, Platform Revenue, Seller Payout, Transactions
   - **Partner share:** deducted from commission per project based on `config/partner-shares.json` (edit via Settings → Partner Shares). `platformRevenue = commission + paymentFees - partnerShare`.
@@ -345,3 +352,4 @@ See `app/package.json`. Key: next, react, @prisma/client, prisma, recharts, zod,
 - 2026-04-15: Retohub Withdraws A/P — switched to explicit **accounting-view** sign convention. A/P is debt (shown as negative). Seller Payout now `−` (sales increase debt), Period Withdraws (net) now `+` (reduces debt), Period Withdraw Fee now `+` (also reduces debt since it came out of the seller's wallet). UI-only change; underlying magnitudes unchanged.
 - 2026-04-15: Retohub Withdraws A/P — Closing balance now **derived** from `opening − periodPayout + periodNet + periodFee` instead of a separate cumulative query, so the four visible cards literally reconcile under the accounting sign convention. Fixes the mismatch where closing was computed from `cumPayout − cumGross` and moved in the opposite direction from the user's signs.
 - 2026-04-15: Monthly Summary — added a second Withdraws table below the sales breakdown. Monthly rows from `user_wallettransaction` (all statuses) with Gross / Net to Bank / Fee Income / Count + grand total. New helper `computeMonthlyWithdraws` in `src/lib/db/retohub-withdraws.ts`; the `/api/reports/monthly-summary` route now returns `{ data, withdraws }`.
+- 2026-04-16: Monthly Summary Sales — include retohub-vendor `partner_transactions` (COMPLETED, category "vendor"). Configurable partner ID exclusion (`config/vendor-exclude-partners.json`, Settings → Vendor Excludes) to avoid double-counting retohub-api UID items. New files: `src/lib/vendor-exclude-partners.ts`, `src/lib/db/retohub-vendor-items.ts`, `/api/vendor-exclude-partners` route, `/settings/vendor-exclude-partners` page.
