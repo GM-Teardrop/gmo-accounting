@@ -231,6 +231,7 @@ export default function RetohubVendorPage() {
             <thead>
               <tr className="border-b border-gray-800 text-gray-400 text-left">
                 <th className="px-4 py-3 font-medium">Report Date</th>
+                <th className="px-4 py-3 font-medium">Partner</th>
                 <th className="px-4 py-3 font-medium">Partner TX Id</th>
                 <th className="px-4 py-3 font-medium">Batch Id</th>
                 <th className="px-4 py-3 font-medium">Created</th>
@@ -244,7 +245,7 @@ export default function RetohubVendorPage() {
               {loading ? (
                 Array.from({ length: 10 }).map((_, i) => (
                   <tr key={i} className="border-b border-gray-800/50">
-                    {Array.from({ length: 8 }).map((_, j) => (
+                    {Array.from({ length: 9 }).map((_, j) => (
                       <td key={j} className="px-4 py-3">
                         <div className="h-4 bg-gray-800 rounded animate-pulse" />
                       </td>
@@ -253,7 +254,7 @@ export default function RetohubVendorPage() {
                 ))
               ) : data.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-gray-500">
+                  <td colSpan={9} className="px-4 py-8 text-center text-gray-500">
                     No payments found
                   </td>
                 </tr>
@@ -265,6 +266,7 @@ export default function RetohubVendorPage() {
                         ? new Date(tx.metadata.reportingDate as string).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" })
                         : getReportDate(tx.createdAt, timeMode)}
                     </td>
+                    <td className="px-4 py-3 text-gray-300 text-xs">{(tx.metadata?.partnerName as string) ?? `#${tx.metadata?.partnerId ?? "—"}`}</td>
                     <td className="px-4 py-3 font-mono text-xs text-gray-300">{tx.reference}</td>
                     <td className="px-4 py-3 font-mono text-xs text-gray-400">
                       {(tx.metadata?.batchPartnerTxId as string) ?? "—"}

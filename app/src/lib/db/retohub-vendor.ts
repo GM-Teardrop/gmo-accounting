@@ -60,10 +60,12 @@ export async function fetchRetohubVendorTransactions(
            pt.batch_partner_tx_id, pt.amount, pt.status::text as status,
            pt.payment_method, pt.refund_info, pt.created_at,
            ${reportDateExpr} AS reporting_date,
-           vt.vendor
+           vt.vendor,
+           p.name AS partner_name
     FROM partner_transactions pt
     LEFT JOIN vendor_transactions vt ON vt.partner_transaction_id = pt.id
       AND vt.id = (SELECT MIN(vt2.id) FROM vendor_transactions vt2 WHERE vt2.partner_transaction_id = pt.id)
+    LEFT JOIN partners p ON p.id = pt.partner_id
     WHERE 1=1
   `;
   const params: unknown[] = [];
@@ -150,6 +152,7 @@ export async function fetchRetohubVendorTransactions(
       partnerTxId: tx.partner_tx_id,
       batchPartnerTxId: tx.batch_partner_tx_id,
       partnerId: Number(tx.partner_id),
+      partnerName: tx.partner_name ?? null,
       productId: Number(tx.product_id),
       vendor: tx.vendor,
       refundInfo: tx.refund_info,
