@@ -260,9 +260,10 @@ aggregations (`computeSalesBreakdownSummary`, `computeMonthlySummary`) sum
 Reports group transactions by **project** (Month → Project → Category → Type). Project is resolved by priority:
 
 1. **item_type override** — e.g. `uid → "Reto Hub"`, `wepay → "Reto Hub"`
-2. **brand_name override** — e.g. `"I Love Burger" → "I Love Burger"` (from `product_brand.name` via `item → item_group → brand`)
-3. **game_name override** — e.g. `"I LOVE BURGER" → "I Love Burger"` (from `game_game.name` via `dynamic_item → game`)
-4. **Fallback** — brand name > game name > "Other"
+2. **partner_name override** — for vendor items, e.g. `"My Partner" → "Partner Project"` (from `partners.name` via `partner_transactions.partner_id`)
+3. **brand_name override** — e.g. `"I Love Burger" → "I Love Burger"` (from `product_brand.name` via `item → item_group → brand`)
+4. **game_name override** — e.g. `"I LOVE BURGER" → "I Love Burger"` (from `game_game.name` via `dynamic_item → game`)
+5. **Fallback** — partner name > brand name > game name > "Other"
 
 **Data sources for project name:**
 - Escrow items (express, middleman, rav, dbsync): `dynamic_item.game_id → game_game.name`
@@ -354,3 +355,4 @@ See `app/package.json`. Key: next, react, @prisma/client, prisma, recharts, zod,
 - 2026-04-15: Monthly Summary — added a second Withdraws table below the sales breakdown. Monthly rows from `user_wallettransaction` (all statuses) with Gross / Net to Bank / Fee Income / Count + grand total. New helper `computeMonthlyWithdraws` in `src/lib/db/retohub-withdraws.ts`; the `/api/reports/monthly-summary` route now returns `{ data, withdraws }`.
 - 2026-04-16: Monthly Summary Sales — include retohub-vendor `partner_transactions` (COMPLETED, category "vendor"). Configurable partner ID exclusion (`config/vendor-exclude-partners.json`, Settings → Vendor Excludes) to avoid double-counting retohub-api UID items. New files: `src/lib/vendor-exclude-partners.ts`, `src/lib/db/retohub-vendor-items.ts`, `/api/vendor-exclude-partners` route, `/settings/vendor-exclude-partners` page.
 - 2026-04-16: Retohub Vendor report — added Partner column (joins `partners.name`) between Report Date and Partner TX Id. Falls back to `#partnerId` when name is null.
+- 2026-04-16: Vendor items project mapping by `partner_name`. `resolveProject` now accepts optional `partnerName` param (priority: item_type > partner_name > brand_name > game_name > fallback). Vendor-items query joins `partners` table. Project Mappings UI has new "Partner Name" match type.

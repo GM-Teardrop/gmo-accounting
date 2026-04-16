@@ -70,7 +70,7 @@ export function clearProjectMappingsCache() {
   _projectMappingsCache = null;
 }
 
-async function loadProjectMappings(): Promise<Map<string, string>> {
+export async function loadProjectMappings(): Promise<Map<string, string>> {
   if (_projectMappingsCache) return _projectMappingsCache;
   const entries = readMappingsFile();
   const map = new Map<string, string>();
@@ -81,26 +81,33 @@ async function loadProjectMappings(): Promise<Map<string, string>> {
   return map;
 }
 
-function resolveProject(
+export function resolveProject(
   mappings: Map<string, string>,
   type: string,
   gameName: string | null,
   brandName: string | null,
+  partnerName?: string | null,
 ): string {
   // 1. Check item_type override
   const typeOverride = mappings.get(`item_type:${type}`);
   if (typeOverride) return typeOverride;
-  // 2. Check brand_name override
+  // 2. Check partner_name override (vendor items)
+  if (partnerName) {
+    const partnerOverride = mappings.get(`partner_name:${partnerName}`);
+    if (partnerOverride) return partnerOverride;
+  }
+  // 3. Check brand_name override
   if (brandName) {
     const brandOverride = mappings.get(`brand_name:${brandName}`);
     if (brandOverride) return brandOverride;
   }
-  // 3. Check game_name override
+  // 4. Check game_name override
   if (gameName) {
     const gameOverride = mappings.get(`game_name:${gameName}`);
     if (gameOverride) return gameOverride;
   }
-  // 4. Fall back: brand name > game name
+  // 5. Fall back: partner name > brand name > game name
+  if (partnerName) return partnerName;
   if (brandName) return brandName;
   if (gameName) return gameName;
   return "Other";

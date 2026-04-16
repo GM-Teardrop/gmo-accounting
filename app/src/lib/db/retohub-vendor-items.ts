@@ -1,5 +1,6 @@
 import { getRetohubVendorClient } from "./clients";
 import { loadExcludedPartnerIds } from "../vendor-exclude-partners";
+import { loadProjectMappings, resolveProject } from "./retohub-api-items";
 import type { SalesBreakdownItem, SalesBreakdownFilter } from "./retohub-api-items";
 
 /**
@@ -32,10 +33,12 @@ export async function fetchVendorSalesItems(
            pt.partner_id, pt.product_id, pt.partner_tx_id,
            pt.created_at,
            ${reportDateExpr} AS reporting_date,
-           vt.vendor
+           vt.vendor,
+           p.name AS partner_name
     FROM partner_transactions pt
     LEFT JOIN vendor_transactions vt ON vt.partner_transaction_id = pt.id
       AND vt.id = (SELECT MIN(vt2.id) FROM vendor_transactions vt2 WHERE vt2.partner_transaction_id = pt.id)
+    LEFT JOIN partners p ON p.id = pt.partner_id
     WHERE pt.status::text = 'COMPLETED'
   `;
   const params: unknown[] = [];
@@ -69,14 +72,17 @@ export async function fetchVendorSalesItems(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const rows: any[] = await client.$queryRawUnsafe(sql, ...params);
 
+  const mappings = await loadProjectMappings();
+
   return rows.map((r): SalesBreakdownItem => {
     const amount = Number(r.amount ?? 0);
     const vendor = (r.vendor ?? "vendor").toLowerCase();
+    const partnerName: string | null = r.partner_name ?? null;
     return {
       id: Number(r.id),
       type: vendor,
       category: "vendor",
-      project: `Vendor`,
+      project: resolveProject(mappings, vendor, null, null, partnerName),
       baseAmount: amount,
       retoFee: 0,
       gmv: amount,
