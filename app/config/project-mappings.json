@@ -22,5 +22,11 @@
     "matchType": "brand_name",
     "matchValue": "I Love Burger",
     "projectName": "I Love Burger"
+  },
+  {
+    "id": "1569cdeb-a2cf-4fd2-98ee-71677851eed9",
+    "matchType": "item_type",
+    "matchValue": "catsnsoup",
+    "projectName": "CATS & SOUP"
   }
 ]
