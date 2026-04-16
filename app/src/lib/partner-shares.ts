@@ -46,13 +46,14 @@ export function writePartnerShares(entries: PartnerShareEntry[]): void {
 }
 
 export function loadPartnerSharesMap(): Map<string, number> {
-  if (_cache) return _cache;
+  // Always read from file — no in-memory cache. The file is tiny and
+  // Next.js dev server module duplication can cause stale caches that
+  // persist after the user updates settings.
   const entries = readPartnerShares();
   const map = new Map<string, number>();
   for (const e of entries) {
     map.set(e.projectName, Number(e.sharePercent) || 0);
   }
-  _cache = map;
   return map;
 }
 

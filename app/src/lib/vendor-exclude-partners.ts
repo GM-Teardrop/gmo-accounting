@@ -37,8 +37,6 @@ export function writeVendorExcludePartners(entries: VendorExcludeEntry[]): void 
 }
 
 export function loadExcludedPartnerIds(): Set<number> {
-  if (_cache) return _cache;
   const entries = readVendorExcludePartners();
-  _cache = new Set(entries.map((e) => e.partnerId));
-  return _cache;
+  return new Set(entries.map((e) => e.partnerId));
 }

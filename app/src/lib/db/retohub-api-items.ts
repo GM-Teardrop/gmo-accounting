@@ -71,13 +71,11 @@ export function clearProjectMappingsCache() {
 }
 
 export async function loadProjectMappings(): Promise<Map<string, string>> {
-  if (_projectMappingsCache) return _projectMappingsCache;
   const entries = readMappingsFile();
   const map = new Map<string, string>();
   for (const e of entries) {
     map.set(`${e.matchType}:${e.matchValue}`, e.projectName);
   }
-  _projectMappingsCache = map;
   return map;
 }
 
