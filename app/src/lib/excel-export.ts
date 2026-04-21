@@ -20,6 +20,8 @@ export interface ExcelSheet {
   highlightRows?: number[];
   // 0-indexed rows to draw a thin gray bottom border under (section dividers)
   borderBottomRows?: number[];
+  // 0-indexed rows to draw a "double" bottom border under (subtotals / per-section totals)
+  doubleBorderBottomRows?: number[];
   // 0-indexed rows → ARGB hex (e.g. "FFEFEFEF") for a custom row fill
   fillRows?: Record<number, string>;
   // 0-indexed rows → ARGB hex font color
@@ -28,8 +30,9 @@ export interface ExcelSheet {
   columnStyles?: Record<number, ExcelColumnStyle>;
 }
 
-const HIGHLIGHT_ARGB = "FFFFE699"; // light yellow
-const BORDER_ARGB = "FF999999";    // mid gray
+const HIGHLIGHT_ARGB = "FFFFE699";   // light yellow
+const BORDER_ARGB = "FF999999";      // mid gray
+const HEADER_FILL_ARGB = "FFD9D9D9"; // light gray header background
 
 const EXCEL_SHEET_NAME_LIMIT = 31;
 
@@ -57,7 +60,11 @@ export async function exportToExcel(filename: string, sheets: ExcelSheet[]): Pro
       ws.addRow(row);
     }
     if (sheet.hasHeader && sheet.rows.length > 0) {
-      ws.getRow(1).font = { bold: true };
+      const headerRow = ws.getRow(1);
+      headerRow.font = { bold: true };
+      headerRow.eachCell((cell) => {
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: HEADER_FILL_ARGB } };
+      });
     }
     if (sheet.columnWidths) {
       ws.columns = sheet.columnWidths.map((w) => ({ width: w }));
@@ -123,6 +130,17 @@ export async function exportToExcel(filename: string, sheets: ExcelSheet[]): Pro
         cell.border = {
           ...(cell.border ?? {}),
           bottom: { style: "thin", color: { argb: BORDER_ARGB } },
+        };
+      });
+    }
+
+    // Double bottom border (subtotal / per-section total)
+    for (const r of sheet.doubleBorderBottomRows ?? []) {
+      const row = ws.getRow(r + 1);
+      row.eachCell((cell) => {
+        cell.border = {
+          ...(cell.border ?? {}),
+          bottom: { style: "double", color: { argb: BORDER_ARGB } },
         };
       });
     }

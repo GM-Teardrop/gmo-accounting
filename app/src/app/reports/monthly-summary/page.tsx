@@ -302,8 +302,8 @@ export default function MonthlySummaryPage() {
       "Commission", "Payment Fees", "Partner Share %", "Partner Share",
       "Platform Revenue", "Seller A/P", "Transactions",
     ]];
-    const monthRowIdxs: number[] = [];     // bold these
-    const monthLastRowIdxs: number[] = []; // border-bottom these (separates months)
+    const monthRowIdxs: number[] = [];   // bold + double-border-bottom (subtotal lines)
+    const projectRowIdxs: number[] = []; // single border-bottom (separates projects)
 
     for (const m of data) {
       monthRowIdxs.push(salesRows.length);
@@ -313,6 +313,7 @@ export default function MonthlySummaryPage() {
         "", m.partnerShare, m.platformRevenue, m.sellerPayout, m.itemCount,
       ]);
       for (const p of m.projects) {
+        projectRowIdxs.push(salesRows.length);
         salesRows.push([
           "", p.project, "", "",
           "", p.gmv, p.commission, "",
@@ -333,7 +334,6 @@ export default function MonthlySummaryPage() {
           }
         }
       }
-      monthLastRowIdxs.push(salesRows.length - 1);
     }
 
     let salesTotalIdx = -1;
@@ -352,7 +352,8 @@ export default function MonthlySummaryPage() {
       rows: salesRows,
       columnWidths: [14, 22, 14, 14, 14, 14, 14, 14, 12, 14, 16, 14, 12],
       boldRows: monthRowIdxs,
-      borderBottomRows: monthLastRowIdxs,
+      doubleBorderBottomRows: monthRowIdxs,  // double line under each month total
+      borderBottomRows: projectRowIdxs,      // single line separates projects
       ...(salesTotalIdx >= 0 ? { highlightRows: [salesTotalIdx] } : {}),
       columnStyles: {
         9: { font: { color: AMBER_ARGB } },    // Partner Share
