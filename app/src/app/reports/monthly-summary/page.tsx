@@ -221,9 +221,13 @@ export default function MonthlySummaryPage() {
     openingBalance - totalSalesPayout + withdrawTotals.net + withdrawTotals.fee;
 
   async function handleExport() {
+    // Tailwind → Excel ARGB (Excel-readable on white background)
+    const AMBER_ARGB = "FFD97706";    // amber-600
+    const EMERALD_ARGB = "FF059669";  // emerald-600
+
     const sheets: ExcelSheet[] = [];
 
-    // 1) Reconciliation
+    // 1) Reconciliation — divider between sections + highlight Difference rows
     const salesDiff = totals.grossReceived - gatewayPaid;
     const payableDiff = withdrawPayableTotal - totals.sellerPayout;
     sheets.push({
@@ -239,9 +243,11 @@ export default function MonthlySummaryPage() {
         ["Withdraws Period Seller A/P vs Sales Seller A/P", "Sales → Seller A/P", totals.sellerPayout],
         ["Withdraws Period Seller A/P vs Sales Seller A/P", "Difference", payableDiff],
       ],
+      borderBottomRows: [3],   // underline after section 1's Difference
+      highlightRows: [3, 6],   // bold + yellow fill on both Difference rows
     });
 
-    // 2) Withdraws
+    // 2) Withdraws — orange/green columns + bold/highlight TOTAL row
     const withdrawRows: ExcelSheet["rows"] = [[
       "Period", "Opening A/P", "Period Seller A/P", "Gross", "Net to Bank",
       "3rd Party Fee", "Platform Fee Income", "Closing A/P", "Count",
@@ -260,7 +266,9 @@ export default function MonthlySummaryPage() {
         row.count,
       ]);
     }
+    let withdrawsTotalIdx = -1;
     if (withdraws.length > 1) {
+      withdrawsTotalIdx = withdrawRows.length;
       withdrawRows.push([
         "Total",
         openingBalance,
@@ -273,54 +281,83 @@ export default function MonthlySummaryPage() {
         withdrawTotals.count,
       ]);
     }
-    sheets.push({ name: "Withdraws", hasHeader: true, rows: withdrawRows, columnWidths: [14, 14, 18, 14, 14, 14, 18, 14, 8] });
+    sheets.push({
+      name: "Withdraws",
+      hasHeader: true,
+      rows: withdrawRows,
+      columnWidths: [14, 14, 18, 14, 14, 14, 18, 14, 8],
+      columnStyles: {
+        5: { font: { color: AMBER_ARGB } },   // 3rd Party Fee
+        6: { font: { color: EMERALD_ARGB } }, // Platform Fee Income
+      },
+      ...(withdrawsTotalIdx >= 0
+        ? { highlightRows: [withdrawsTotalIdx], borderBottomRows: [withdrawsTotalIdx - 1] }
+        : {}),
+    });
 
-    // 3) Sales (flattened hierarchy)
+    // 3) Sales — drop the Level column; convey hierarchy with bold rows + dividers
+    //    Color the Partner Share + Platform Revenue columns to match the report.
     const salesRows: ExcelSheet["rows"] = [[
-      "Level", "Period", "Project", "Category", "Type", "Gross Received", "GMV",
+      "Period", "Project", "Category", "Type", "Gross Received", "GMV",
       "Commission", "Payment Fees", "Partner Share %", "Partner Share",
       "Platform Revenue", "Seller A/P", "Transactions",
     ]];
+    const monthRowIdxs: number[] = [];     // bold these
+    const monthLastRowIdxs: number[] = []; // border-bottom these (separates months)
+
     for (const m of data) {
+      monthRowIdxs.push(salesRows.length);
       salesRows.push([
-        "month", formatMonth(m.month), "", "", "",
+        formatMonth(m.month), "", "", "",
         m.grossReceived, m.gmv, m.commission, m.paymentFees,
         "", m.partnerShare, m.platformRevenue, m.sellerPayout, m.itemCount,
       ]);
       for (const p of m.projects) {
         salesRows.push([
-          "project", "", p.project, "", "",
+          "", p.project, "", "",
           "", p.gmv, p.commission, "",
           "", p.partnerShare, p.platformRevenue, p.sellerPayout, p.itemCount,
         ]);
         for (const c of p.categories) {
           salesRows.push([
-            "category", "", "", c.category, "",
+            "", "", c.category, "",
             "", c.gmv, c.commission, "",
             "", c.partnerShare, c.platformRevenue, c.sellerPayout, c.itemCount,
           ]);
           for (const t of c.types) {
             salesRows.push([
-              "type", "", "", "", t.type,
+              "", "", "", t.type,
               "", t.gmv, t.commission, "",
               t.partnerSharePercent, t.partnerShare, t.platformRevenue, t.sellerPayout, t.itemCount,
             ]);
           }
         }
       }
+      monthLastRowIdxs.push(salesRows.length - 1);
     }
+
+    let salesTotalIdx = -1;
     if (data.length > 1) {
+      salesTotalIdx = salesRows.length;
       salesRows.push([
-        "TOTAL", "", "", "", "",
+        "TOTAL", "", "", "",
         totals.grossReceived, totals.gmv, totals.commission, totals.paymentFees,
         "", totals.partnerShare, totals.platformRevenue, totals.sellerPayout, totals.itemCount,
       ]);
     }
+
     sheets.push({
       name: "Sales",
       hasHeader: true,
       rows: salesRows,
-      columnWidths: [10, 14, 22, 14, 14, 14, 14, 14, 14, 12, 14, 16, 14, 12],
+      columnWidths: [14, 22, 14, 14, 14, 14, 14, 14, 12, 14, 16, 14, 12],
+      boldRows: monthRowIdxs,
+      borderBottomRows: monthLastRowIdxs,
+      ...(salesTotalIdx >= 0 ? { highlightRows: [salesTotalIdx] } : {}),
+      columnStyles: {
+        9: { font: { color: AMBER_ARGB } },    // Partner Share
+        10: { font: { color: EMERALD_ARGB } }, // Platform Revenue
+      },
     });
 
     await exportToExcel(`monthly-summary-${dateRangeSlug(dateFrom, dateTo)}`, sheets);

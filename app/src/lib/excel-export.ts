@@ -4,13 +4,32 @@ import ExcelJS from "exceljs";
 
 export type ExcelCell = string | number | boolean | Date | null | undefined;
 
+export interface ExcelColumnStyle {
+  font?: { color?: string; bold?: boolean };
+}
+
 export interface ExcelSheet {
   name: string;
   rows: ExcelCell[][];
   columnWidths?: number[];
   // First row is rendered bold (header)
   hasHeader?: boolean;
+  // 0-indexed row numbers (matching the rows array) to render bold
+  boldRows?: number[];
+  // 0-indexed rows to render with bold + light yellow fill (totals/subtotals)
+  highlightRows?: number[];
+  // 0-indexed rows to draw a thin gray bottom border under (section dividers)
+  borderBottomRows?: number[];
+  // 0-indexed rows → ARGB hex (e.g. "FFEFEFEF") for a custom row fill
+  fillRows?: Record<number, string>;
+  // 0-indexed rows → ARGB hex font color
+  fontColorRows?: Record<number, string>;
+  // Per-column (0-indexed) styling, applied to every data row (excludes header when hasHeader)
+  columnStyles?: Record<number, ExcelColumnStyle>;
 }
+
+const HIGHLIGHT_ARGB = "FFFFE699"; // light yellow
+const BORDER_ARGB = "FF999999";    // mid gray
 
 const EXCEL_SHEET_NAME_LIMIT = 31;
 
@@ -42,6 +61,70 @@ export async function exportToExcel(filename: string, sheets: ExcelSheet[]): Pro
     }
     if (sheet.columnWidths) {
       ws.columns = sheet.columnWidths.map((w) => ({ width: w }));
+    }
+
+    // Per-column styling — applied to every data row (skip header if present)
+    const headerOffset = sheet.hasHeader ? 1 : 0;
+    if (sheet.columnStyles) {
+      for (const [colIdxStr, style] of Object.entries(sheet.columnStyles)) {
+        const colIdx = Number(colIdxStr);
+        for (let i = headerOffset; i < sheet.rows.length; i++) {
+          const cell = ws.getRow(i + 1).getCell(colIdx + 1);
+          if (style.font) {
+            cell.font = {
+              ...(cell.font ?? {}),
+              ...(style.font.color ? { color: { argb: style.font.color } } : {}),
+              ...(style.font.bold !== undefined ? { bold: style.font.bold } : {}),
+            };
+          }
+        }
+      }
+    }
+
+    // Per-row bold
+    for (const r of sheet.boldRows ?? []) {
+      const row = ws.getRow(r + 1);
+      row.font = { ...(row.font ?? {}), bold: true };
+    }
+
+    // Per-row custom font color
+    if (sheet.fontColorRows) {
+      for (const [rStr, argb] of Object.entries(sheet.fontColorRows)) {
+        const row = ws.getRow(Number(rStr) + 1);
+        row.eachCell((cell) => {
+          cell.font = { ...(cell.font ?? {}), color: { argb } };
+        });
+      }
+    }
+
+    // Per-row custom fill
+    if (sheet.fillRows) {
+      for (const [rStr, argb] of Object.entries(sheet.fillRows)) {
+        const row = ws.getRow(Number(rStr) + 1);
+        row.eachCell((cell) => {
+          cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb } };
+        });
+      }
+    }
+
+    // Highlight rows — bold + light yellow fill
+    for (const r of sheet.highlightRows ?? []) {
+      const row = ws.getRow(r + 1);
+      row.font = { ...(row.font ?? {}), bold: true };
+      row.eachCell((cell) => {
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: HIGHLIGHT_ARGB } };
+      });
+    }
+
+    // Bottom border (section divider)
+    for (const r of sheet.borderBottomRows ?? []) {
+      const row = ws.getRow(r + 1);
+      row.eachCell((cell) => {
+        cell.border = {
+          ...(cell.border ?? {}),
+          bottom: { style: "thin", color: { argb: BORDER_ARGB } },
+        };
+      });
     }
   }
 
