@@ -65,9 +65,6 @@ export default function RetohubWithdrawsPage() {
 
   const [data, setData] = useState<Withdraw[]>([]);
   const [total, setTotal] = useState(0);
-  const [totalAmount, setTotalAmount] = useState(0);
-  const [totalFee, setTotalFee] = useState(0);
-  const [totalNet, setTotalNet] = useState(0);
   const [ap, setAp] = useState<AccountsPayable | null>(null);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -109,9 +106,6 @@ export default function RetohubWithdrawsPage() {
         } else {
           setData(res.data);
           setTotal(res.total);
-          setTotalAmount(res.totalAmount ?? 0);
-          setTotalFee(res.totalFee ?? 0);
-          setTotalNet(res.totalNet ?? 0);
           setAp(res.accountsPayable ?? null);
           setTotalPages(res.totalPages);
           setError(null);
@@ -195,43 +189,14 @@ export default function RetohubWithdrawsPage() {
           )}
           <span className="text-[10px] text-gray-600">fee portion of withdraw, also reduces debt</span>
         </div>
-      </div>
-
-      {/* Summary bar */}
-      <div className="flex gap-4 mb-4 flex-wrap">
-        <div className="bg-gray-900 border border-gray-800 rounded-lg px-4 py-2.5 flex items-baseline gap-2">
-          <span className="text-xs text-gray-500">Total Gross</span>
+        <div className="bg-gray-900 border border-gray-800 rounded-lg px-4 py-3 flex flex-col gap-0.5">
+          <span className="text-xs text-gray-500 uppercase tracking-wide">Withdraws</span>
           {loading ? (
-            <div className="h-5 w-28 bg-gray-800 rounded animate-pulse" />
+            <div className="h-6 w-16 bg-gray-800 rounded animate-pulse" />
           ) : (
-            <span className="text-lg font-bold text-gray-100">
-              {formatAmount(totalAmount)} <span className="text-xs text-gray-500">THB</span>
-            </span>
+            <span className="text-lg font-semibold text-gray-100">{total.toLocaleString()}</span>
           )}
-        </div>
-        <div className="bg-gray-900 border border-gray-800 rounded-lg px-4 py-2.5 flex items-baseline gap-2">
-          <span className="text-xs text-gray-500">Total Fee</span>
-          {loading ? (
-            <div className="h-5 w-20 bg-gray-800 rounded animate-pulse" />
-          ) : (
-            <span className="text-lg font-bold text-amber-300">{formatAmount(totalFee)}</span>
-          )}
-        </div>
-        <div className="bg-gray-900 border border-gray-800 rounded-lg px-4 py-2.5 flex items-baseline gap-2">
-          <span className="text-xs text-gray-500">Total Net</span>
-          {loading ? (
-            <div className="h-5 w-24 bg-gray-800 rounded animate-pulse" />
-          ) : (
-            <span className="text-lg font-bold text-gray-100">{formatAmount(totalNet)}</span>
-          )}
-        </div>
-        <div className="bg-gray-900 border border-gray-800 rounded-lg px-4 py-2.5 flex items-baseline gap-2">
-          <span className="text-xs text-gray-500">Withdraws</span>
-          {loading ? (
-            <div className="h-5 w-12 bg-gray-800 rounded animate-pulse" />
-          ) : (
-            <span className="text-lg font-bold text-gray-100">{total.toLocaleString()}</span>
-          )}
+          <span className="text-[10px] text-gray-600">count in period</span>
         </div>
       </div>
 
