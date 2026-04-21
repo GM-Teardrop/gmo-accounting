@@ -12,6 +12,8 @@ interface SummaryType {
   commission: number;
   sellerPayout: number;
   itemCount: number;
+  partnerSharePercent: number;
+  partnerShare: number;
 }
 
 interface SummaryCategory {
@@ -28,6 +30,7 @@ interface SummaryProject {
   gmv: number;
   commission: number;
   partnerSharePercent: number;
+  partnerSharePercents: number[];
   partnerShare: number;
   platformRevenue: number;
   sellerPayout: number;
@@ -403,8 +406,10 @@ export default function MonthlySummaryPage() {
                                   <span className="inline-flex items-center gap-2">
                                     {projExpanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
                                     {proj.project}
-                                    {proj.partnerSharePercent > 0 && (
-                                      <span className="text-amber-400/80 text-xs font-normal">({proj.partnerSharePercent}% share)</span>
+                                    {proj.partnerSharePercents && proj.partnerSharePercents.length > 0 && (
+                                      <span className="text-amber-400/80 text-xs font-normal">
+                                        ({proj.partnerSharePercents.join("%, ")}% share)
+                                      </span>
                                     )}
                                   </span>
                                 </td>
@@ -451,12 +456,21 @@ export default function MonthlySummaryPage() {
                                     {/* Type rows */}
                                     {catExpanded && cat.types.map((t) => (
                                       <tr key={`${catKey}:${t.type}`} className="border-b border-gray-800/10">
-                                        <td className="pl-24 pr-4 py-1.5 text-gray-600 text-xs">{t.type}</td>
+                                        <td className="pl-24 pr-4 py-1.5 text-gray-600 text-xs">
+                                          <span className="inline-flex items-center gap-1.5">
+                                            {t.type}
+                                            {t.partnerSharePercent > 0 && (
+                                              <span className="text-amber-400/70 text-[10px]">({t.partnerSharePercent}% share)</span>
+                                            )}
+                                          </span>
+                                        </td>
                                         <td className="px-4 py-1.5"></td>
                                         <td className="px-4 py-1.5 text-right font-mono text-gray-600 text-xs">{formatAmount(t.gmv)}</td>
                                         <td className="px-4 py-1.5 text-right font-mono text-gray-600 text-xs">{formatAmount(t.commission)}</td>
                                         <td className="px-4 py-1.5"></td>
-                                        <td className="px-4 py-1.5"></td>
+                                        <td className="px-4 py-1.5 text-right font-mono text-amber-400/70 text-xs">
+                                          {t.partnerShare > 0 ? formatAmount(t.partnerShare) : "—"}
+                                        </td>
                                         <td className="px-4 py-1.5"></td>
                                         <td className="px-4 py-1.5 text-right font-mono text-gray-600 text-xs">
                                           {t.sellerPayout > 0 ? formatAmount(t.sellerPayout) : "—"}

@@ -320,6 +320,8 @@ export interface MonthlySummaryType {
   commission: number;
   sellerPayout: number;
   itemCount: number;
+  partnerSharePercent: number;
+  partnerShare: number;
 }
 
 export interface MonthlySummaryCategory {
@@ -335,7 +337,8 @@ export interface MonthlySummaryProject {
   project: string;
   gmv: number;
   commission: number;
-  partnerSharePercent: number;
+  partnerSharePercent: number;     // blended effective rate
+  partnerSharePercents: number[];  // unique non-zero rates across types (sorted)
   partnerShare: number;
   platformRevenue: number;
   sellerPayout: number;
@@ -450,6 +453,8 @@ export function computeMonthlySummary(
             commission: round2(tComm),
             sellerPayout: round2(tSP),
             itemCount: typeItems.length,
+            partnerSharePercent: tPct,
+            partnerShare: tPartnerShare,
           });
           cGmv += tGmv; cComm += tComm; cSP += tSP; cCount += typeItems.length;
           cPartnerShare += tPartnerShare;
@@ -472,11 +477,21 @@ export function computeMonthlySummary(
       const pPartnerShareRounded = round2(pPartnerShare);
       const pBlendedPct = pComm > 0 ? Math.round((pPartnerShareRounded / pComm) * 10000) / 100 : 0;
       const pPlatformRevenue = round2(pComm - pPartnerShareRounded);
+      // Distinct non-zero rates seen across this project's types — for the
+      // "(50%, 90% share)" project-row label.
+      const distinctPcts = new Set<number>();
+      for (const c of categories) {
+        for (const t of c.types) {
+          if (t.partnerSharePercent > 0) distinctPcts.add(t.partnerSharePercent);
+        }
+      }
+      const partnerSharePercents = [...distinctPcts].sort((a, b) => a - b);
       projects.push({
         project,
         gmv: round2(pGmv),
         commission: round2(pComm),
         partnerSharePercent: pBlendedPct,
+        partnerSharePercents,
         partnerShare: pPartnerShareRounded,
         platformRevenue: pPlatformRevenue,
         sellerPayout: round2(pSP),
