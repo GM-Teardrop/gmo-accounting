@@ -2,9 +2,10 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useConfigCheck } from "@/lib/hooks/useConfigCheck";
-import { Search, ChevronLeft, ChevronRight } from "lucide-react";
+import { Search, ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { DateRangePicker, getDefaultRange } from "../../date-range-picker";
 import { type TimeMode } from "@/lib/date-utils";
+import { exportToExcel, dateRangeSlug, type ExcelSheet } from "@/lib/excel-export";
 
 interface SalesItem {
   id: number;
@@ -149,6 +150,88 @@ export default function SalesBreakdownPage() {
     setPage(1);
   }
 
+  const [exporting, setExporting] = useState(false);
+
+  async function handleExport() {
+    setExporting(true);
+    try {
+      // Re-fetch with a huge limit so we get every filtered item, not just the current page.
+      const params = new URLSearchParams();
+      params.set("page", "1");
+      params.set("limit", "100000");
+      params.set("from", dateFrom);
+      params.set("to", dateTo);
+      params.set("mode", timeMode);
+      if (search) params.set("search", search);
+      statusFilter.forEach((s) => params.append("status", s));
+      categoryFilter.forEach((c) => params.append("category", c));
+      itemTypeFilter.forEach((t) => params.append("itemType", t));
+
+      const res = await fetch(`/api/reports/sales-breakdown?${params}`);
+      const body: ApiResponse = await res.json();
+      if (body.error) throw new Error(body.error);
+
+      const sheets: ExcelSheet[] = [];
+
+      // Summary tab
+      sheets.push({
+        name: "Summary",
+        hasHeader: true,
+        columnWidths: [28, 18],
+        rows: [
+          ["Metric", "Amount"],
+          ["Gross Received", body.summary.grossReceived],
+          ["GMV", body.summary.gmv],
+          ["Commission", body.summary.totalCommission],
+          ["Payment Fees", body.summary.totalPaymentFees],
+          ["Platform Revenue", body.summary.platformRevenue],
+          ["Seller Payout", body.summary.sellerPayout],
+          ["Item Count", body.summary.itemCount],
+        ],
+      });
+
+      // Items tab
+      const rows: ExcelSheet["rows"] = [[
+        "Report Date", "Payment Id", "Transaction Id", "Category", "Type",
+        "GMV", "Commission", "Seller Payout", "Payment Fee", "Qty",
+        "Item Status", "Payment Status", "Method",
+      ]];
+      // Track payment fee dedup so it's only counted once per payment in the spreadsheet.
+      const seenPayments = new Set<number>();
+      for (const item of body.data) {
+        const fee = seenPayments.has(item.paymentId) ? "" : item.paymentFee;
+        seenPayments.add(item.paymentId);
+        rows.push([
+          item.reportingDate ?? "",
+          item.paymentDisplayId ?? String(item.paymentId),
+          item.transactionDisplayId ?? String(item.transactionId),
+          item.category,
+          item.type,
+          item.gmv,
+          item.commission,
+          item.sellerPayout,
+          fee,
+          item.quantity,
+          item.itemStatus,
+          item.paymentStatus,
+          item.paymentType ?? "",
+        ]);
+      }
+      sheets.push({
+        name: "Items",
+        hasHeader: true,
+        rows,
+        columnWidths: [14, 18, 18, 12, 12, 14, 14, 14, 14, 8, 14, 14, 14],
+      });
+
+      await exportToExcel(`sales-breakdown-${dateRangeSlug(dateFrom, dateTo)}`, sheets);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Export failed");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   // Group items by paymentId for grouped row display
   const groupedByPayment = data.reduce<{ paymentId: number; items: SalesItem[] }[]>((acc, item) => {
     const last = acc[acc.length - 1];
@@ -167,7 +250,18 @@ export default function SalesBreakdownPage() {
           <h1 className="text-2xl font-bold">Reto Sale Breakdown</h1>
           <span className="text-sm text-gray-500">{total.toLocaleString()} items</span>
         </div>
-        <DateRangePicker onRangeChange={handleRangeChange} />
+        <div className="flex items-center gap-3">
+          <button
+            onClick={handleExport}
+            disabled={loading || exporting}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm rounded transition-colors"
+            title="Export to Excel"
+          >
+            <Download size={14} />
+            {exporting ? "Exporting…" : "Export"}
+          </button>
+          <DateRangePicker onRangeChange={handleRangeChange} />
+        </div>
       </div>
 
       {error && (

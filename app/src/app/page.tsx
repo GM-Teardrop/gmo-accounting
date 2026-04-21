@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useConfigCheck } from "@/lib/hooks/useConfigCheck";
+import { Download } from "lucide-react";
 import { DateRangePicker, getDefaultRange } from "./date-range-picker";
 import type { TimeMode } from "@/lib/date-utils";
 import type { SummaryData } from "@/lib/types";
+import { exportToExcel, dateRangeSlug, type ExcelSheet } from "@/lib/excel-export";
 
 function formatAmount(n: number): string {
   return n.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -18,7 +20,13 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
   const [sourceErrors, setSourceErrors] = useState<{ source: string; error: string }[]>([]);
 
+  const defaultRange = useRef(getDefaultRange());
+  const [dateFrom, setDateFrom] = useState(defaultRange.current.from);
+  const [dateTo, setDateTo] = useState(defaultRange.current.to);
+
   const fetchSummary = useCallback((from: string, to: string, mode?: TimeMode) => {
+    setDateFrom(from);
+    setDateTo(to);
     setLoading(true);
     const params = new URLSearchParams({ from, to, mode: mode ?? "localbank" });
     fetch(`/api/summary?${params}`)
@@ -38,9 +46,32 @@ export default function Home() {
 
   // Load with default range (last month, localbank)
   useEffect(() => {
-    const { from, to } = getDefaultRange();
-    fetchSummary(from, to, "localbank");
+    fetchSummary(defaultRange.current.from, defaultRange.current.to, "localbank");
   }, [fetchSummary]);
+
+  async function handleExport() {
+    if (!summary) return;
+    const rows: ExcelSheet["rows"] = [
+      ["Section", "Label", "Count", "Amount"],
+      ["Totals", "Total Volume (paid)", "", summary.totalVolume],
+      ["Totals", "Active Transactions", summary.totalCount, ""],
+    ];
+    for (const [status, val] of Object.entries(summary.byStatus ?? {})) {
+      rows.push(["By Status", status, val.count, val.amount]);
+    }
+    for (const [gw, val] of Object.entries(summary.byGateway ?? {})) {
+      rows.push(["By Gateway", gw, val.count, val.amount]);
+    }
+    for (const [m, val] of Object.entries(summary.byPaymentMethod ?? {})) {
+      rows.push(["By Payment Method", m, val.count, val.amount]);
+    }
+    await exportToExcel(`dashboard-${dateRangeSlug(dateFrom, dateTo)}`, [{
+      name: "Summary",
+      hasHeader: true,
+      rows,
+      columnWidths: [22, 24, 12, 18],
+    }]);
+  }
 
   const paidCount = summary?.byStatus?.paid?.count ?? 0;
   const paidAmount = summary?.byStatus?.paid?.amount ?? 0;
@@ -55,7 +86,18 @@ export default function Home() {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <h1 className="text-2xl font-bold">Dashboard</h1>
-        <DateRangePicker onRangeChange={fetchSummary} />
+        <div className="flex items-center gap-3">
+          <button
+            onClick={handleExport}
+            disabled={loading || !summary}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm rounded transition-colors"
+            title="Export to Excel"
+          >
+            <Download size={14} />
+            Export
+          </button>
+          <DateRangePicker onRangeChange={fetchSummary} />
+        </div>
       </div>
 
       {error && (

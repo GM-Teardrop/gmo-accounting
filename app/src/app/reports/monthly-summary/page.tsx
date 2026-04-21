@@ -2,9 +2,10 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useConfigCheck } from "@/lib/hooks/useConfigCheck";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, Download } from "lucide-react";
 import { DateRangePicker, getDefaultRange } from "../../date-range-picker";
 import { type TimeMode } from "@/lib/date-utils";
+import { exportToExcel, dateRangeSlug, type ExcelSheet } from "@/lib/excel-export";
 
 interface SummaryType {
   type: string;
@@ -219,11 +220,128 @@ export default function MonthlySummaryPage() {
   const periodClosingBalance =
     openingBalance - totalSalesPayout + withdrawTotals.net + withdrawTotals.fee;
 
+  async function handleExport() {
+    const sheets: ExcelSheet[] = [];
+
+    // 1) Reconciliation
+    const salesDiff = totals.grossReceived - gatewayPaid;
+    const payableDiff = withdrawPayableTotal - totals.sellerPayout;
+    sheets.push({
+      name: "Reconciliation",
+      hasHeader: true,
+      columnWidths: [50, 36, 18],
+      rows: [
+        ["Section", "Label", "Amount"],
+        ["Sales Received vs Payment Gateway", "Sales Gross Received", totals.grossReceived],
+        ["Sales Received vs Payment Gateway", "Payment Gateway (paid)", gatewayPaid],
+        ["Sales Received vs Payment Gateway", "Difference", salesDiff],
+        ["Withdraws Period Seller A/P vs Sales Seller A/P", "Withdraws → Period Seller A/P", withdrawPayableTotal],
+        ["Withdraws Period Seller A/P vs Sales Seller A/P", "Sales → Seller A/P", totals.sellerPayout],
+        ["Withdraws Period Seller A/P vs Sales Seller A/P", "Difference", payableDiff],
+      ],
+    });
+
+    // 2) Withdraws
+    const withdrawRows: ExcelSheet["rows"] = [[
+      "Period", "Opening A/P", "Period Seller A/P", "Gross", "Net to Bank",
+      "3rd Party Fee", "Platform Fee Income", "Closing A/P", "Count",
+    ]];
+    for (const row of withdraws) {
+      const ap = apByMonth.get(row.month);
+      withdrawRows.push([
+        formatMonth(row.month),
+        ap?.opening ?? 0,
+        payableByMonth.get(row.month) ?? 0,
+        row.gross,
+        row.net,
+        THIRD_PARTY_FEE_PER_TX * row.count,
+        PLATFORM_FEE_INCOME_PER_TX * row.count,
+        ap?.closing ?? 0,
+        row.count,
+      ]);
+    }
+    if (withdraws.length > 1) {
+      withdrawRows.push([
+        "Total",
+        openingBalance,
+        withdrawPayableTotal,
+        withdrawTotals.gross,
+        withdrawTotals.net,
+        THIRD_PARTY_FEE_PER_TX * withdrawTotals.count,
+        PLATFORM_FEE_INCOME_PER_TX * withdrawTotals.count,
+        periodClosingBalance,
+        withdrawTotals.count,
+      ]);
+    }
+    sheets.push({ name: "Withdraws", hasHeader: true, rows: withdrawRows, columnWidths: [14, 14, 18, 14, 14, 14, 18, 14, 8] });
+
+    // 3) Sales (flattened hierarchy)
+    const salesRows: ExcelSheet["rows"] = [[
+      "Level", "Period", "Project", "Category", "Type", "Gross Received", "GMV",
+      "Commission", "Payment Fees", "Partner Share %", "Partner Share",
+      "Platform Revenue", "Seller A/P", "Transactions",
+    ]];
+    for (const m of data) {
+      salesRows.push([
+        "month", formatMonth(m.month), "", "", "",
+        m.grossReceived, m.gmv, m.commission, m.paymentFees,
+        "", m.partnerShare, m.platformRevenue, m.sellerPayout, m.itemCount,
+      ]);
+      for (const p of m.projects) {
+        salesRows.push([
+          "project", "", p.project, "", "",
+          "", p.gmv, p.commission, "",
+          "", p.partnerShare, p.platformRevenue, p.sellerPayout, p.itemCount,
+        ]);
+        for (const c of p.categories) {
+          salesRows.push([
+            "category", "", "", c.category, "",
+            "", c.gmv, c.commission, "",
+            "", c.partnerShare, c.platformRevenue, c.sellerPayout, c.itemCount,
+          ]);
+          for (const t of c.types) {
+            salesRows.push([
+              "type", "", "", "", t.type,
+              "", t.gmv, t.commission, "",
+              t.partnerSharePercent, t.partnerShare, t.platformRevenue, t.sellerPayout, t.itemCount,
+            ]);
+          }
+        }
+      }
+    }
+    if (data.length > 1) {
+      salesRows.push([
+        "TOTAL", "", "", "", "",
+        totals.grossReceived, totals.gmv, totals.commission, totals.paymentFees,
+        "", totals.partnerShare, totals.platformRevenue, totals.sellerPayout, totals.itemCount,
+      ]);
+    }
+    sheets.push({
+      name: "Sales",
+      hasHeader: true,
+      rows: salesRows,
+      columnWidths: [10, 14, 22, 14, 14, 14, 14, 14, 14, 12, 14, 16, 14, 12],
+    });
+
+    await exportToExcel(`monthly-summary-${dateRangeSlug(dateFrom, dateTo)}`, sheets);
+  }
+
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <h1 className="text-2xl font-bold">Monthly Summary</h1>
-        <DateRangePicker onRangeChange={handleRangeChange} />
+        <div className="flex items-center gap-3">
+          <button
+            onClick={handleExport}
+            disabled={loading}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm rounded transition-colors"
+            title="Export to Excel"
+          >
+            <Download size={14} />
+            Export
+          </button>
+          <DateRangePicker onRangeChange={handleRangeChange} />
+        </div>
       </div>
 
       {error && (

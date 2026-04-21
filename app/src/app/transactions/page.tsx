@@ -2,9 +2,10 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useConfigCheck } from "@/lib/hooks/useConfigCheck";
-import { Search, ChevronLeft, ChevronRight } from "lucide-react";
+import { Search, ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { DateRangePicker, getDefaultRange } from "../date-range-picker";
 import { formatDateForMode, getReportDate, type TimeMode } from "@/lib/date-utils";
+import { exportToExcel, dateRangeSlug, type ExcelSheet } from "@/lib/excel-export";
 
 interface Transaction {
   id: string;
@@ -29,6 +30,7 @@ interface ApiResponse {
   page: number;
   limit: number;
   totalPages: number;
+  errors?: { source: string; error: string }[];
   error?: string;
 }
 
@@ -128,6 +130,65 @@ export default function TransactionsPage() {
     setPage(1);
   }
 
+  const [exporting, setExporting] = useState(false);
+
+  async function handleExport() {
+    setExporting(true);
+    try {
+      const params = new URLSearchParams();
+      params.set("page", "1");
+      params.set("limit", "100000");
+      params.set("from", dateFrom);
+      params.set("to", dateTo);
+      params.set("mode", timeMode);
+      if (search) params.set("search", search);
+      sourceFilter.forEach((s) => params.append("source", s));
+      statusFilter.forEach((s) => params.append("status", s));
+      serviceFilter.forEach((s) => params.append("service", s));
+
+      const res = await fetch(`/api/transactions?${params}`);
+      const body: ApiResponse = await res.json();
+      if (body.error) throw new Error(body.error);
+
+      const rows: ExcelSheet["rows"] = [[
+        "Report Date", "Service", "Payment Id", "Paid Date", "Created",
+        "Amount", "Status", "Gateway", "Method", "Source", "Reference",
+      ]];
+      for (const tx of body.data) {
+        rows.push([
+          getReportDate(tx.paidDate ?? tx.createdAt, timeMode) ?? "",
+          tx.description ?? "",
+          tx.reference,
+          tx.paidDate ?? "",
+          tx.createdAt,
+          tx.amount,
+          tx.status,
+          tx.gateway,
+          tx.paymentMethod,
+          tx.source,
+          tx.reference,
+        ]);
+      }
+      rows.push([
+        "TOTAL", "", "", "", "",
+        body.totalAmount ?? 0, "", "", "", "", "",
+      ]);
+
+      const sheets: ExcelSheet[] = [{
+        name: "Transactions",
+        hasHeader: true,
+        rows,
+        columnWidths: [14, 24, 22, 18, 18, 14, 12, 12, 14, 14, 22],
+      }];
+
+      await exportToExcel(`payment-gateway-${dateRangeSlug(dateFrom, dateTo)}`, sheets);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Export failed");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
@@ -135,7 +196,18 @@ export default function TransactionsPage() {
           <h1 className="text-2xl font-bold">Payments</h1>
           <span className="text-sm text-gray-500">{total.toLocaleString()} total</span>
         </div>
-        <DateRangePicker onRangeChange={handleRangeChange} />
+        <div className="flex items-center gap-3">
+          <button
+            onClick={handleExport}
+            disabled={loading || exporting}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm rounded transition-colors"
+            title="Export to Excel"
+          >
+            <Download size={14} />
+            {exporting ? "Exporting…" : "Export"}
+          </button>
+          <DateRangePicker onRangeChange={handleRangeChange} />
+        </div>
       </div>
 
       {error && (

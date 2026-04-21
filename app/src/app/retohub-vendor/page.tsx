@@ -2,9 +2,10 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useConfigCheck } from "@/lib/hooks/useConfigCheck";
-import { Search, ChevronLeft, ChevronRight } from "lucide-react";
+import { Search, ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { DateRangePicker, getDefaultRange } from "../date-range-picker";
 import { formatDateForMode, getReportDate, type TimeMode } from "@/lib/date-utils";
+import { exportToExcel, dateRangeSlug, type ExcelSheet } from "@/lib/excel-export";
 
 interface Transaction {
   id: string;
@@ -119,6 +120,63 @@ export default function RetohubVendorPage() {
 
   // Vendor/method filters are server-side now — data is already filtered
 
+  const [exporting, setExporting] = useState(false);
+
+  async function handleExport() {
+    setExporting(true);
+    try {
+      const params = new URLSearchParams();
+      params.set("page", "1");
+      params.set("limit", "100000");
+      params.set("from", dateFrom);
+      params.set("to", dateTo);
+      params.set("mode", timeMode);
+      if (search) params.set("search", search);
+      statusFilter.forEach((s) => params.append("status", s));
+      vendorFilter.forEach((v) => params.append("vendor", v));
+      methodFilter.forEach((m) => params.append("method", m));
+
+      const res = await fetch(`/api/retohub-vendor?${params}`);
+      const body: ApiResponse = await res.json();
+      if (body.error) throw new Error(body.error);
+
+      const rows: ExcelSheet["rows"] = [[
+        "Report Date", "Partner", "Partner TX Id", "Created",
+        "Amount", "Status", "Vendor", "Method",
+      ]];
+      for (const tx of body.data) {
+        const meta = (tx.metadata ?? {}) as Record<string, unknown>;
+        rows.push([
+          getReportDate(tx.paidDate ?? tx.createdAt, timeMode) ?? "",
+          (meta.partnerName as string) ?? (meta.partnerId != null ? `#${meta.partnerId}` : ""),
+          tx.reference,
+          tx.createdAt,
+          tx.amount,
+          tx.status,
+          tx.gateway,
+          tx.paymentMethod,
+        ]);
+      }
+      rows.push([
+        "TOTAL", "", "", "",
+        body.totalAmount ?? 0, "", "", "",
+      ]);
+
+      const sheets: ExcelSheet[] = [{
+        name: "Transactions",
+        hasHeader: true,
+        rows,
+        columnWidths: [14, 24, 22, 18, 14, 12, 14, 14],
+      }];
+
+      await exportToExcel(`retohub-vendor-${dateRangeSlug(dateFrom, dateTo)}`, sheets);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Export failed");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
@@ -126,7 +184,18 @@ export default function RetohubVendorPage() {
           <h1 className="text-2xl font-bold">Retohub Vendor</h1>
           <span className="text-sm text-gray-500">{total.toLocaleString()} total</span>
         </div>
-        <DateRangePicker onRangeChange={handleRangeChange} />
+        <div className="flex items-center gap-3">
+          <button
+            onClick={handleExport}
+            disabled={loading || exporting}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm rounded transition-colors"
+            title="Export to Excel"
+          >
+            <Download size={14} />
+            {exporting ? "Exporting…" : "Export"}
+          </button>
+          <DateRangePicker onRangeChange={handleRangeChange} />
+        </div>
       </div>
 
       {error && (
