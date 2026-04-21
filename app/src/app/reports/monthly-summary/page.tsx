@@ -194,7 +194,7 @@ export default function MonthlySummaryPage() {
       {/* Reconciliation */}
       {(() => {
         const salesDiff = totals.grossReceived - gatewayPaid;
-        const payableDiff = withdrawTotals.net - totals.sellerPayout;
+        const payableDiff = withdrawPayableTotal - totals.sellerPayout;
         const ok = (n: number) => Math.abs(n) < 0.01;
         const diffClass = (n: number) =>
           ok(n) ? "text-emerald-400" : "text-amber-300";
@@ -226,30 +226,22 @@ export default function MonthlySummaryPage() {
                 </div>
               </div>
 
-              {/* Withdraws vs Seller Payable */}
+              {/* Withdraws Period Seller Payable vs Sales Seller Payable */}
               <div className="bg-gray-900 border border-gray-800 rounded-lg p-4">
                 <div className="text-xs uppercase tracking-wide text-gray-400 mb-3">
-                  Withdraws vs Seller Payable
+                  Withdraws Period Seller Payable vs Sales Seller Payable
                 </div>
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between">
-                    <span className="text-gray-300">Withdraws Gross</span>
-                    <span className="font-mono text-gray-100">{loading ? "—" : formatAmount(withdrawTotals.gross)}</span>
-                  </div>
-                  <div className="flex justify-between pl-4">
-                    <span className="text-gray-500 text-xs">Net to Bank</span>
-                    <span className="font-mono text-gray-400 text-xs">{loading ? "—" : formatAmount(withdrawTotals.net)}</span>
-                  </div>
-                  <div className="flex justify-between pl-4">
-                    <span className="text-gray-500 text-xs">Fee Income</span>
-                    <span className="font-mono text-emerald-400/70 text-xs">{loading ? "—" : formatAmount(withdrawTotals.fee)}</span>
+                    <span className="text-gray-300">Withdraws → Period Seller Payable</span>
+                    <span className="font-mono text-gray-100">{loading ? "—" : formatAmount(withdrawPayableTotal)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-gray-300">Period Seller Payable</span>
+                    <span className="text-gray-300">Sales → Seller Payable</span>
                     <span className="font-mono text-gray-100">{loading ? "—" : formatAmount(totals.sellerPayout)}</span>
                   </div>
                   <div className="border-t border-gray-800 pt-2 flex justify-between">
-                    <span className="text-gray-400">Difference (Net − Payable)</span>
+                    <span className="text-gray-400">Difference</span>
                     <span className={`font-mono font-medium ${diffClass(payableDiff)}`}>
                       {loading ? "—" : `${formatAmount(payableDiff)} ${ok(payableDiff) ? "✓" : "⚠"}`}
                     </span>
