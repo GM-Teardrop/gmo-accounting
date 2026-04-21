@@ -390,7 +390,7 @@ export default function MonthlySummaryPage() {
                           <td className="px-4 py-3 text-right font-mono text-gray-300">{formatAmount(row.commission)}</td>
                           <td className="px-4 py-3 text-right font-mono text-gray-300">{formatAmount(row.paymentFees)}</td>
                           <td className="px-4 py-3 text-right font-mono text-amber-300">{row.partnerShare > 0 ? formatAmount(row.partnerShare) : "—"}</td>
-                          <td className="px-4 py-3 text-right font-mono text-gray-200">{formatAmount(row.platformRevenue)}</td>
+                          <td className="px-4 py-3 text-right font-mono text-emerald-300">{formatAmount(row.platformRevenue)}</td>
                           <td className="px-4 py-3 text-right font-mono text-gray-200">{formatAmount(row.sellerPayout)}</td>
                           <td className="px-4 py-3 text-right text-gray-300">{row.itemCount.toLocaleString()}</td>
                         </tr>
@@ -423,7 +423,7 @@ export default function MonthlySummaryPage() {
                                 <td className="px-4 py-2.5 text-right font-mono text-amber-400/80">
                                   {proj.partnerShare > 0 ? formatAmount(proj.partnerShare) : "—"}
                                 </td>
-                                <td className="px-4 py-2.5 text-right font-mono text-gray-400">{formatAmount(proj.platformRevenue)}</td>
+                                <td className="px-4 py-2.5 text-right font-mono text-emerald-300/80">{formatAmount(proj.platformRevenue)}</td>
                                 <td className="px-4 py-2.5 text-right font-mono text-gray-400">{formatAmount(proj.sellerPayout)}</td>
                                 <td className="px-4 py-2.5 text-right text-gray-400">{proj.itemCount.toLocaleString()}</td>
                               </tr>
@@ -451,7 +451,7 @@ export default function MonthlySummaryPage() {
                                       <td className="px-4 py-2 text-right font-mono text-gray-500 text-xs">{formatAmount(cat.commission)}</td>
                                       <td className="px-4 py-2"></td>
                                       <td className="px-4 py-2 text-right font-mono text-amber-400/80 text-xs">{cat.partnerShare > 0 ? formatAmount(cat.partnerShare) : "—"}</td>
-                                      <td className="px-4 py-2 text-right font-mono text-gray-500 text-xs">{formatAmount(cat.platformRevenue)}</td>
+                                      <td className="px-4 py-2 text-right font-mono text-emerald-400/70 text-xs">{formatAmount(cat.platformRevenue)}</td>
                                       <td className="px-4 py-2 text-right font-mono text-gray-500 text-xs">{formatAmount(cat.sellerPayout)}</td>
                                       <td className="px-4 py-2 text-right text-gray-500 text-xs">{cat.itemCount.toLocaleString()}</td>
                                     </tr>
@@ -474,7 +474,7 @@ export default function MonthlySummaryPage() {
                                         <td className="px-4 py-1.5 text-right font-mono text-amber-400/70 text-xs">
                                           {t.partnerShare > 0 ? formatAmount(t.partnerShare) : "—"}
                                         </td>
-                                        <td className="px-4 py-1.5 text-right font-mono text-gray-600 text-xs">
+                                        <td className="px-4 py-1.5 text-right font-mono text-emerald-400/60 text-xs">
                                           {formatAmount(t.platformRevenue)}
                                         </td>
                                         <td className="px-4 py-1.5 text-right font-mono text-gray-600 text-xs">
@@ -502,7 +502,7 @@ export default function MonthlySummaryPage() {
                       <td className="px-4 py-3 text-right font-mono font-bold text-gray-300">{formatAmount(totals.commission)}</td>
                       <td className="px-4 py-3 text-right font-mono font-bold text-gray-300">{formatAmount(totals.paymentFees)}</td>
                       <td className="px-4 py-3 text-right font-mono font-bold text-amber-300">{totals.partnerShare > 0 ? formatAmount(totals.partnerShare) : "—"}</td>
-                      <td className="px-4 py-3 text-right font-mono font-bold text-gray-200">{formatAmount(totals.platformRevenue)}</td>
+                      <td className="px-4 py-3 text-right font-mono font-bold text-emerald-300">{formatAmount(totals.platformRevenue)}</td>
                       <td className="px-4 py-3 text-right font-mono font-bold text-gray-200">{formatAmount(totals.sellerPayout)}</td>
                       <td className="px-4 py-3 text-right font-bold text-gray-300">{totals.itemCount.toLocaleString()}</td>
                     </tr>
