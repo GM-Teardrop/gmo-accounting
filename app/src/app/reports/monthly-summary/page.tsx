@@ -236,7 +236,7 @@ export default function MonthlySummaryPage() {
                     <span className="font-mono text-emerald-400/70 text-xs">{loading ? "—" : formatAmount(withdrawTotals.fee)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-gray-300">Seller Payable</span>
+                    <span className="text-gray-300">Period Seller Payable</span>
                     <span className="font-mono text-gray-100">{loading ? "—" : formatAmount(totals.sellerPayout)}</span>
                   </div>
                   <div className="border-t border-gray-800 pt-2 flex justify-between">

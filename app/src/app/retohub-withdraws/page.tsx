@@ -169,7 +169,7 @@ export default function RetohubWithdrawsPage() {
           <span className="text-[10px] text-gray-600">balance before period</span>
         </div>
         <div className="bg-gray-900 border border-gray-800 rounded-lg px-4 py-3 flex flex-col gap-0.5">
-          <span className="text-xs text-gray-500 uppercase tracking-wide">Period Seller Payout (−)</span>
+          <span className="text-xs text-gray-500 uppercase tracking-wide">Period Seller Payable (−)</span>
           {loading ? (
             <div className="h-6 w-28 bg-gray-800 rounded animate-pulse" />
           ) : (
