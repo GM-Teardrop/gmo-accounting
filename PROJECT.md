@@ -163,7 +163,11 @@ app/
 - **Summary:** GMV, Commission, Payment Fees, Platform Revenue, Seller Payout, Item count
 
 ### Monthly Summary Report (`/reports/monthly-summary`)
-- **Data sources:** `retohub-api` + `retohub-vendor` DBs — two tables on one page (sales + withdraws)
+- **Data sources:** `retohub-api` + `retohub-vendor` + `gmo-gateway` DBs — reconciliation panel + sales table + withdraws table on one page
+- **Reconciliation panel** (top of page)
+  - **Sales Received vs Payment Gateway:** `totals.grossReceived` (sales table) vs `gatewayPaid` (sum of `paid` status from `fetchGmoGatewaySummary` for the same date range + time mode). Diff < 0.01 ⇒ green ✓, otherwise amber ⚠.
+  - **Withdraws vs Seller Payable:** Withdraws Gross (with Net to Bank + Fee Income breakdown) vs Seller Payable (`totals.sellerPayout`). Diff = Gross − Payable.
+  - Gateway figure includes **all merchants**, not just retohub-api — the diff itself is the diagnostic.
 - **Sales table**
   - **Aggregation:** Monthly, broken down by project → category → item type
   - **Data combined from:** retohub-api items (escrow + 3rd-party) + retohub-vendor `partner_transactions` (category "vendor", COMPLETED status only, excluding partner IDs from `config/vendor-exclude-partners.json` to avoid double-counting retohub-api UID items). Vendor items: GMV = `amount`, commission = `amount` (100%), sellerPayout = 0.
@@ -357,3 +361,4 @@ See `app/package.json`. Key: next, react, @prisma/client, prisma, recharts, zod,
 - 2026-04-16: Retohub Vendor report — added Partner column (joins `partners.name`) between Report Date and Partner TX Id. Falls back to `#partnerId` when name is null.
 - 2026-04-16: Vendor items project mapping by `partner_name`. `resolveProject` now accepts optional `partnerName` param (priority: item_type > partner_name > brand_name > game_name > fallback). Vendor-items query joins `partners` table. Project Mappings UI has new "Partner Name" match type.
 - 2026-04-21: Monthly Summary Sales — renamed column header "Seller Payout" → "Seller Payable" (UI label only; data field `sellerPayout` unchanged).
+- 2026-04-21: Monthly Summary — added Reconciliation panel at top with two cross-source checks: (1) Sales Gross Received vs Payment Gateway paid total (`fetchGmoGatewaySummary`, same range + mode), (2) Withdraws Gross (with Net + Fee breakdown) vs Seller Payable. API now returns `gatewayPaid`.
