@@ -69,6 +69,11 @@ const CATEGORY_COLORS: Record<string, string> = {
   other: "bg-gray-700/50 text-gray-400",
 };
 
+// Per-withdraw fee split (THB): each withdraw is treated as 8 baht to
+// the 3rd-party processor + 1 baht of platform fee income.
+const THIRD_PARTY_FEE_PER_TX = 8;
+const PLATFORM_FEE_INCOME_PER_TX = 1;
+
 function formatAmount(n: number): string {
   return n.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
@@ -264,7 +269,8 @@ export default function MonthlySummaryPage() {
                 <th className="px-4 py-3 font-medium text-right">Period Seller Payable</th>
                 <th className="px-4 py-3 font-medium text-right">Gross</th>
                 <th className="px-4 py-3 font-medium text-right">Net to Bank</th>
-                <th className="px-4 py-3 font-medium text-right">Fee Income</th>
+                <th className="px-4 py-3 font-medium text-right">3rd Party Fee</th>
+                <th className="px-4 py-3 font-medium text-right">Platform Fee Income</th>
                 <th className="px-4 py-3 font-medium text-right">Count</th>
               </tr>
             </thead>
@@ -272,7 +278,7 @@ export default function MonthlySummaryPage() {
               {loading ? (
                 Array.from({ length: 2 }).map((_, i) => (
                   <tr key={i} className="border-b border-gray-800/50">
-                    {Array.from({ length: 6 }).map((_, j) => (
+                    {Array.from({ length: 7 }).map((_, j) => (
                       <td key={j} className="px-4 py-3">
                         <div className="h-4 bg-gray-800 rounded animate-pulse" />
                       </td>
@@ -281,7 +287,7 @@ export default function MonthlySummaryPage() {
                 ))
               ) : withdraws.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-gray-500">
+                  <td colSpan={7} className="px-4 py-8 text-center text-gray-500">
                     No withdraws in range
                   </td>
                 </tr>
@@ -289,13 +295,16 @@ export default function MonthlySummaryPage() {
                 <>
                   {withdraws.map((row) => {
                     const payable = payableByMonth.get(row.month) ?? 0;
+                    const thirdPartyFee = THIRD_PARTY_FEE_PER_TX * row.count;
+                    const platformFee = PLATFORM_FEE_INCOME_PER_TX * row.count;
                     return (
                       <tr key={row.month} className="border-b border-gray-800/50 hover:bg-gray-800/30">
                         <td className="px-4 py-3 font-medium text-gray-100">{formatMonth(row.month)}</td>
                         <td className="px-4 py-3 text-right font-mono text-gray-200">{payable > 0 ? formatAmount(payable) : "—"}</td>
                         <td className="px-4 py-3 text-right font-mono text-gray-200">{formatAmount(row.gross)}</td>
                         <td className="px-4 py-3 text-right font-mono text-gray-300">{formatAmount(row.net)}</td>
-                        <td className="px-4 py-3 text-right font-mono text-emerald-300">{formatAmount(row.fee)}</td>
+                        <td className="px-4 py-3 text-right font-mono text-amber-300/80">{formatAmount(thirdPartyFee)}</td>
+                        <td className="px-4 py-3 text-right font-mono text-emerald-300">{formatAmount(platformFee)}</td>
                         <td className="px-4 py-3 text-right text-gray-300">{row.count.toLocaleString()}</td>
                       </tr>
                     );
@@ -306,7 +315,8 @@ export default function MonthlySummaryPage() {
                       <td className="px-4 py-3 text-right font-mono font-bold text-gray-100">{withdrawPayableTotal > 0 ? formatAmount(withdrawPayableTotal) : "—"}</td>
                       <td className="px-4 py-3 text-right font-mono font-bold text-gray-100">{formatAmount(withdrawTotals.gross)}</td>
                       <td className="px-4 py-3 text-right font-mono font-bold text-gray-200">{formatAmount(withdrawTotals.net)}</td>
-                      <td className="px-4 py-3 text-right font-mono font-bold text-emerald-300">{formatAmount(withdrawTotals.fee)}</td>
+                      <td className="px-4 py-3 text-right font-mono font-bold text-amber-300/80">{formatAmount(THIRD_PARTY_FEE_PER_TX * withdrawTotals.count)}</td>
+                      <td className="px-4 py-3 text-right font-mono font-bold text-emerald-300">{formatAmount(PLATFORM_FEE_INCOME_PER_TX * withdrawTotals.count)}</td>
                       <td className="px-4 py-3 text-right font-bold text-gray-300">{withdrawTotals.count.toLocaleString()}</td>
                     </tr>
                   )}
