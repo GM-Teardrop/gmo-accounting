@@ -66,6 +66,7 @@ interface ApiResponse {
   data: MonthRow[];
   withdraws?: WithdrawMonthRow[];
   gatewayPaid?: number;
+  openingBalance?: number;
   error?: string;
 }
 
@@ -96,6 +97,7 @@ export default function MonthlySummaryPage() {
   const [data, setData] = useState<MonthRow[]>([]);
   const [withdraws, setWithdraws] = useState<WithdrawMonthRow[]>([]);
   const [gatewayPaid, setGatewayPaid] = useState(0);
+  const [openingBalance, setOpeningBalance] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -131,6 +133,7 @@ export default function MonthlySummaryPage() {
           setData(res.data);
           setWithdraws(res.withdraws ?? []);
           setGatewayPaid(res.gatewayPaid ?? 0);
+          setOpeningBalance(res.openingBalance ?? 0);
           setError(null);
           // Auto-expand all months
           const keys = new Set<string>();
@@ -189,6 +192,33 @@ export default function MonthlySummaryPage() {
     0,
   );
 
+  // Per-month running A/P balance — walk the union of sales+withdraws months
+  // so a sales-only month between two withdraw months still affects the next
+  // withdraw row's opening balance. Sign convention matches Retohub Withdraws:
+  //   closing = opening − sellerPayout + net + fee
+  const apByMonth = new Map<string, { opening: number; closing: number }>();
+  {
+    const allMonths = new Set<string>();
+    data.forEach((d) => allMonths.add(d.month));
+    withdraws.forEach((w) => allMonths.add(w.month));
+    const sorted = [...allMonths].sort();
+    let running = openingBalance;
+    for (const month of sorted) {
+      const opening = running;
+      const sellerPayout = payableByMonth.get(month) ?? 0;
+      const wd = withdraws.find((w) => w.month === month);
+      const net = wd?.net ?? 0;
+      const fee = wd?.fee ?? 0;
+      const closing = opening - sellerPayout + net + fee;
+      apByMonth.set(month, { opening, closing });
+      running = closing;
+    }
+  }
+  // Period closing = opening − all sales payable + all net withdraws + all fees.
+  const totalSalesPayout = data.reduce((s, d) => s + d.sellerPayout, 0);
+  const periodClosingBalance =
+    openingBalance - totalSalesPayout + withdrawTotals.net + withdrawTotals.fee;
+
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
@@ -237,18 +267,18 @@ export default function MonthlySummaryPage() {
                 </div>
               </div>
 
-              {/* Withdraws Period Seller Payable vs Sales Seller Payable */}
+              {/* Withdraws Period Seller A/P vs Sales Seller A/P */}
               <div className="bg-gray-900 border border-gray-800 rounded-lg p-4">
                 <div className="text-xs uppercase tracking-wide text-gray-400 mb-3">
-                  Withdraws Period Seller Payable vs Sales Seller Payable
+                  Withdraws Period Seller A/P vs Sales Seller A/P
                 </div>
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between">
-                    <span className="text-gray-300">Withdraws → Period Seller Payable</span>
+                    <span className="text-gray-300">Withdraws → Period Seller A/P</span>
                     <span className="font-mono text-gray-100">{loading ? "—" : formatAmount(withdrawPayableTotal)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-gray-300">Sales → Seller Payable</span>
+                    <span className="text-gray-300">Sales → Seller A/P</span>
                     <span className="font-mono text-gray-100">{loading ? "—" : formatAmount(totals.sellerPayout)}</span>
                   </div>
                   <div className="border-t border-gray-800 pt-2 flex justify-between">
@@ -272,11 +302,13 @@ export default function MonthlySummaryPage() {
             <thead>
               <tr className="border-b border-gray-800 text-gray-400 text-left">
                 <th className="px-4 py-3 font-medium w-64">Period</th>
-                <th className="px-4 py-3 font-medium text-right">Period Seller Payable</th>
+                <th className="px-4 py-3 font-medium text-right">Opening A/P</th>
+                <th className="px-4 py-3 font-medium text-right">Period Seller A/P</th>
                 <th className="px-4 py-3 font-medium text-right">Gross</th>
                 <th className="px-4 py-3 font-medium text-right">Net to Bank</th>
                 <th className="px-4 py-3 font-medium text-right">3rd Party Fee</th>
                 <th className="px-4 py-3 font-medium text-right">Platform Fee Income</th>
+                <th className="px-4 py-3 font-medium text-right">Closing A/P</th>
                 <th className="px-4 py-3 font-medium text-right">Count</th>
               </tr>
             </thead>
@@ -284,7 +316,7 @@ export default function MonthlySummaryPage() {
               {loading ? (
                 Array.from({ length: 2 }).map((_, i) => (
                   <tr key={i} className="border-b border-gray-800/50">
-                    {Array.from({ length: 7 }).map((_, j) => (
+                    {Array.from({ length: 9 }).map((_, j) => (
                       <td key={j} className="px-4 py-3">
                         <div className="h-4 bg-gray-800 rounded animate-pulse" />
                       </td>
@@ -293,7 +325,7 @@ export default function MonthlySummaryPage() {
                 ))
               ) : withdraws.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-gray-500">
+                  <td colSpan={9} className="px-4 py-8 text-center text-gray-500">
                     No withdraws in range
                   </td>
                 </tr>
@@ -303,14 +335,17 @@ export default function MonthlySummaryPage() {
                     const payable = payableByMonth.get(row.month) ?? 0;
                     const thirdPartyFee = THIRD_PARTY_FEE_PER_TX * row.count;
                     const platformFee = PLATFORM_FEE_INCOME_PER_TX * row.count;
+                    const ap = apByMonth.get(row.month);
                     return (
                       <tr key={row.month} className="border-b border-gray-800/50 hover:bg-gray-800/30">
                         <td className="px-4 py-3 font-medium text-gray-100">{formatMonth(row.month)}</td>
+                        <td className="px-4 py-3 text-right font-mono text-gray-300">{formatAmount(ap?.opening ?? 0)}</td>
                         <td className="px-4 py-3 text-right font-mono text-gray-200">{payable > 0 ? formatAmount(payable) : "—"}</td>
                         <td className="px-4 py-3 text-right font-mono text-gray-200">{formatAmount(row.gross)}</td>
                         <td className="px-4 py-3 text-right font-mono text-gray-300">{formatAmount(row.net)}</td>
                         <td className="px-4 py-3 text-right font-mono text-amber-300/80">{formatAmount(thirdPartyFee)}</td>
                         <td className="px-4 py-3 text-right font-mono text-emerald-300">{formatAmount(platformFee)}</td>
+                        <td className="px-4 py-3 text-right font-mono text-gray-100 font-medium">{formatAmount(ap?.closing ?? 0)}</td>
                         <td className="px-4 py-3 text-right text-gray-300">{row.count.toLocaleString()}</td>
                       </tr>
                     );
@@ -318,11 +353,13 @@ export default function MonthlySummaryPage() {
                   {withdraws.length > 1 && (
                     <tr className="border-t-2 border-gray-700 bg-gray-800/50">
                       <td className="px-4 py-3 font-bold text-gray-100">Total</td>
+                      <td className="px-4 py-3 text-right font-mono font-bold text-gray-200">{formatAmount(openingBalance)}</td>
                       <td className="px-4 py-3 text-right font-mono font-bold text-gray-100">{withdrawPayableTotal > 0 ? formatAmount(withdrawPayableTotal) : "—"}</td>
                       <td className="px-4 py-3 text-right font-mono font-bold text-gray-100">{formatAmount(withdrawTotals.gross)}</td>
                       <td className="px-4 py-3 text-right font-mono font-bold text-gray-200">{formatAmount(withdrawTotals.net)}</td>
                       <td className="px-4 py-3 text-right font-mono font-bold text-amber-300/80">{formatAmount(THIRD_PARTY_FEE_PER_TX * withdrawTotals.count)}</td>
                       <td className="px-4 py-3 text-right font-mono font-bold text-emerald-300">{formatAmount(PLATFORM_FEE_INCOME_PER_TX * withdrawTotals.count)}</td>
+                      <td className="px-4 py-3 text-right font-mono font-bold text-gray-100">{formatAmount(periodClosingBalance)}</td>
                       <td className="px-4 py-3 text-right font-bold text-gray-300">{withdrawTotals.count.toLocaleString()}</td>
                     </tr>
                   )}
@@ -347,7 +384,7 @@ export default function MonthlySummaryPage() {
                 <th className="px-4 py-3 font-medium text-right">Payment Fees</th>
                 <th className="px-4 py-3 font-medium text-right">Partner Share</th>
                 <th className="px-4 py-3 font-medium text-right">Platform Revenue</th>
-                <th className="px-4 py-3 font-medium text-right">Seller Payable</th>
+                <th className="px-4 py-3 font-medium text-right">Seller A/P</th>
                 <th className="px-4 py-3 font-medium text-right">Transactions</th>
               </tr>
             </thead>

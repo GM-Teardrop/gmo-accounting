@@ -10,6 +10,7 @@ import {
 } from "@/lib/db/retohub-withdraws";
 import { fetchVendorSalesItems } from "@/lib/db/retohub-vendor-items";
 import { fetchGmoGatewaySummary } from "@/lib/db/gmo-gateway";
+import { fetchAccountsPayableSummary } from "@/lib/db/retohub-payables";
 import { loadPartnerSharesMap } from "@/lib/partner-shares";
 import type { TimeMode } from "@/lib/types";
 
@@ -36,19 +37,25 @@ export async function GET(request: NextRequest) {
       dateRange: filter.dateRange,
     };
 
-    const [apiItems, vendorItems, withdraws, gatewaySummary] = await Promise.all([
+    const apPromise = filter.dateRange
+      ? fetchAccountsPayableSummary(filter.dateRange.from, filter.dateRange.to, filter.timeMode)
+      : Promise.resolve(null);
+
+    const [apiItems, vendorItems, withdraws, gatewaySummary, ap] = await Promise.all([
       fetchSalesBreakdownItems(filter),
       fetchVendorSalesItems(filter),
       computeMonthlyWithdraws(withdrawFilter),
       fetchGmoGatewaySummary(filter.dateRange, filter.timeMode),
+      apPromise,
     ]);
     const items = [...apiItems, ...vendorItems];
     const partnerShares = loadPartnerSharesMap();
     const months = computeMonthlySummary(items, partnerShares);
 
     const gatewayPaid = gatewaySummary.byStatus.paid?.amount ?? 0;
+    const openingBalance = ap?.openingBalance ?? 0;
 
-    return NextResponse.json({ data: months, withdraws, gatewayPaid });
+    return NextResponse.json({ data: months, withdraws, gatewayPaid, openingBalance });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "Failed to fetch monthly summary";
     return NextResponse.json({ error: msg }, { status: 500 });
