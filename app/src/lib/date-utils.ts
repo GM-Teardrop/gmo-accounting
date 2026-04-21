@@ -21,6 +21,96 @@ export function getLastMonthRange(): { from: string; to: string } {
   };
 }
 
+// --- Quick range presets (all in UTC+7) ---
+
+function nowLocal(): Date {
+  return new Date(Date.now() + LOCAL_OFFSET_HOURS * 3600_000);
+}
+
+function isoDate(d: Date): string {
+  return d.toISOString().slice(0, 10);
+}
+
+export function getTodayRange(): { from: string; to: string } {
+  const d = isoDate(nowLocal());
+  return { from: d, to: d };
+}
+
+export function getYesterdayRange(): { from: string; to: string } {
+  const d = nowLocal();
+  d.setUTCDate(d.getUTCDate() - 1);
+  const s = isoDate(d);
+  return { from: s, to: s };
+}
+
+/** Mon–Sun (inclusive) of the current week. */
+export function getThisWeekRange(): { from: string; to: string } {
+  const today = nowLocal();
+  const dowMon = (today.getUTCDay() + 6) % 7; // 0=Mon..6=Sun
+  const mon = new Date(today);
+  mon.setUTCDate(mon.getUTCDate() - dowMon);
+  const sun = new Date(mon);
+  sun.setUTCDate(sun.getUTCDate() + 6);
+  return { from: isoDate(mon), to: isoDate(sun) };
+}
+
+export function getLastWeekRange(): { from: string; to: string } {
+  const this_ = getThisWeekRange();
+  const mon = new Date(`${this_.from}T00:00:00Z`);
+  mon.setUTCDate(mon.getUTCDate() - 7);
+  const sun = new Date(mon);
+  sun.setUTCDate(sun.getUTCDate() + 6);
+  return { from: isoDate(mon), to: isoDate(sun) };
+}
+
+export function getThisMonthRange(): { from: string; to: string } {
+  const now = nowLocal();
+  const y = now.getUTCFullYear();
+  const m = now.getUTCMonth();
+  return {
+    from: isoDate(new Date(Date.UTC(y, m, 1))),
+    to: isoDate(new Date(Date.UTC(y, m + 1, 0))),
+  };
+}
+
+/** Two full previous calendar months (not including the current month). */
+export function getLast2MonthsRange(): { from: string; to: string } {
+  const now = nowLocal();
+  const y = now.getUTCFullYear();
+  const m = now.getUTCMonth();
+  return {
+    from: isoDate(new Date(Date.UTC(y, m - 2, 1))),
+    to: isoDate(new Date(Date.UTC(y, m, 0))), // last day of m-1
+  };
+}
+
+export function getThisQuarterRange(): { from: string; to: string } {
+  const now = nowLocal();
+  const y = now.getUTCFullYear();
+  const m = now.getUTCMonth();
+  const qStart = Math.floor(m / 3) * 3;
+  return {
+    from: isoDate(new Date(Date.UTC(y, qStart, 1))),
+    to: isoDate(new Date(Date.UTC(y, qStart + 3, 0))),
+  };
+}
+
+export function getThisYearRange(): { from: string; to: string } {
+  const y = nowLocal().getUTCFullYear();
+  return {
+    from: isoDate(new Date(Date.UTC(y, 0, 1))),
+    to: isoDate(new Date(Date.UTC(y, 12, 0))),
+  };
+}
+
+export function getLastYearRange(): { from: string; to: string } {
+  const y = nowLocal().getUTCFullYear() - 1;
+  return {
+    from: isoDate(new Date(Date.UTC(y, 0, 1))),
+    to: isoDate(new Date(Date.UTC(y, 12, 0))),
+  };
+}
+
 /**
  * Convert a date range + time mode to UTC ISO strings for the API.
  *
