@@ -351,7 +351,7 @@ export default function MonthlySummaryPage() {
       hasHeader: true,
       rows: salesRows,
       columnWidths: [14, 22, 14, 14, 14, 14, 14, 14, 12, 14, 16, 14, 12],
-      boldRows: monthRowIdxs,
+      boldRows: [...monthRowIdxs, ...projectRowIdxs],
       doubleBorderBottomRows: monthRowIdxs,  // double line under each month total
       borderBottomRows: projectRowIdxs,      // single line separates projects
       ...(salesTotalIdx >= 0 ? { highlightRows: [salesTotalIdx] } : {}),
