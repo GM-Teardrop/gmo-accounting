@@ -169,7 +169,7 @@ app/
   - **Data combined from:** retohub-api items (escrow + 3rd-party) + retohub-vendor `partner_transactions` (category "vendor", COMPLETED status only, excluding partner IDs from `config/vendor-exclude-partners.json` to avoid double-counting retohub-api UID items). Vendor items: GMV = `amount`, commission = `amount` (100%), sellerPayout = 0.
   - **Vendor excludes config:** `config/vendor-exclude-partners.json` (editable via Settings → Vendor Excludes). Stores partner IDs whose transactions originated from retohub-api and are already counted in the 3rd-party category.
   - **Project resolution:** mapping override (app DB `project_mappings`) > game name (escrow) / store name (official)
-  - **Columns:** Gross Received, GMV, Commission, Payment Fees, Partner Share, Platform Revenue, Seller Payout, Transactions
+  - **Columns:** Gross Received, GMV, Commission, Payment Fees, Partner Share, Platform Revenue, Seller Payable, Transactions
   - **Partner share:** deducted from commission per project based on `config/partner-shares.json` (edit via Settings → Partner Shares). `platformRevenue = commission + paymentFees - partnerShare`.
   - **UI:** Expandable rows — month → project → category → type
   - **Grand total row** when multiple months shown
@@ -356,3 +356,4 @@ See `app/package.json`. Key: next, react, @prisma/client, prisma, recharts, zod,
 - 2026-04-16: Monthly Summary Sales — include retohub-vendor `partner_transactions` (COMPLETED, category "vendor"). Configurable partner ID exclusion (`config/vendor-exclude-partners.json`, Settings → Vendor Excludes) to avoid double-counting retohub-api UID items. New files: `src/lib/vendor-exclude-partners.ts`, `src/lib/db/retohub-vendor-items.ts`, `/api/vendor-exclude-partners` route, `/settings/vendor-exclude-partners` page.
 - 2026-04-16: Retohub Vendor report — added Partner column (joins `partners.name`) between Report Date and Partner TX Id. Falls back to `#partnerId` when name is null.
 - 2026-04-16: Vendor items project mapping by `partner_name`. `resolveProject` now accepts optional `partnerName` param (priority: item_type > partner_name > brand_name > game_name > fallback). Vendor-items query joins `partners` table. Project Mappings UI has new "Partner Name" match type.
+- 2026-04-21: Monthly Summary Sales — renamed column header "Seller Payout" → "Seller Payable" (UI label only; data field `sellerPayout` unchanged).

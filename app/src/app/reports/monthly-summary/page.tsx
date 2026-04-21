@@ -251,7 +251,7 @@ export default function MonthlySummaryPage() {
                 <th className="px-4 py-3 font-medium text-right">Payment Fees</th>
                 <th className="px-4 py-3 font-medium text-right">Partner Share</th>
                 <th className="px-4 py-3 font-medium text-right">Platform Revenue</th>
-                <th className="px-4 py-3 font-medium text-right">Seller Payout</th>
+                <th className="px-4 py-3 font-medium text-right">Seller Payable</th>
                 <th className="px-4 py-3 font-medium text-right">Transactions</th>
               </tr>
             </thead>
