@@ -194,7 +194,7 @@ export default function MonthlySummaryPage() {
       {/* Reconciliation */}
       {(() => {
         const salesDiff = totals.grossReceived - gatewayPaid;
-        const payableDiff = withdrawTotals.gross - totals.sellerPayout;
+        const payableDiff = withdrawTotals.net - totals.sellerPayout;
         const ok = (n: number) => Math.abs(n) < 0.01;
         const diffClass = (n: number) =>
           ok(n) ? "text-emerald-400" : "text-amber-300";
@@ -249,7 +249,7 @@ export default function MonthlySummaryPage() {
                     <span className="font-mono text-gray-100">{loading ? "—" : formatAmount(totals.sellerPayout)}</span>
                   </div>
                   <div className="border-t border-gray-800 pt-2 flex justify-between">
-                    <span className="text-gray-400">Difference (Gross − Payable)</span>
+                    <span className="text-gray-400">Difference (Net − Payable)</span>
                     <span className={`font-mono font-medium ${diffClass(payableDiff)}`}>
                       {loading ? "—" : `${formatAmount(payableDiff)} ${ok(payableDiff) ? "✓" : "⚠"}`}
                     </span>
