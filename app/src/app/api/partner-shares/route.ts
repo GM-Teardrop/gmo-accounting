@@ -21,6 +21,8 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const projectName = typeof body.projectName === "string" ? body.projectName.trim() : "";
+    const itemTypeRaw = typeof body.itemType === "string" ? body.itemType.trim() : "";
+    const itemType = itemTypeRaw || undefined;
     const sharePercent = Number(body.sharePercent);
     if (!projectName) {
       return NextResponse.json({ error: "projectName is required" }, { status: 400 });
@@ -29,11 +31,19 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "sharePercent must be 0–100" }, { status: 400 });
     }
     const entries = readPartnerShares();
-    const existing = entries.find((e) => e.projectName === projectName);
+    const existing = entries.find(
+      (e) => e.projectName === projectName && (e.itemType ?? "") === (itemType ?? ""),
+    );
     if (existing) {
       existing.sharePercent = sharePercent;
+      existing.itemType = itemType;
     } else {
-      entries.push({ id: crypto.randomUUID(), projectName, sharePercent } as PartnerShareEntry);
+      entries.push({
+        id: crypto.randomUUID(),
+        projectName,
+        itemType,
+        sharePercent,
+      } as PartnerShareEntry);
     }
     writePartnerShares(entries);
     clearPartnerSharesCache();

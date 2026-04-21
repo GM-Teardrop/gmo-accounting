@@ -1,4 +1,5 @@
 import { getRetohubApiClient } from "./clients";
+import { getPartnerSharePercent } from "../partner-shares";
 import type { TimeMode } from "../types";
 import fs from "fs";
 import path from "path";
@@ -425,7 +426,7 @@ export function computeMonthlySummary(
       }
 
       const categories: MonthlySummaryCategory[] = [];
-      let pGmv = 0, pComm = 0, pSP = 0, pCount = 0;
+      let pGmv = 0, pComm = 0, pSP = 0, pCount = 0, pPartnerShare = 0;
 
       for (const [category, catItems] of catMap2) {
         const typeMap2 = new Map<string, SalesBreakdownItem[]>();
@@ -436,11 +437,13 @@ export function computeMonthlySummary(
         }
 
         const types: MonthlySummaryType[] = [];
-        let cGmv = 0, cComm = 0, cSP = 0, cCount = 0;
+        let cGmv = 0, cComm = 0, cSP = 0, cCount = 0, cPartnerShare = 0;
 
         for (const [type, typeItems] of typeMap2) {
           let tGmv = 0, tComm = 0, tSP = 0;
           for (const i of typeItems) { tGmv += i.gmv; tComm += i.commission; tSP += i.sellerPayout; }
+          const tPct = getPartnerSharePercent(shareMap, project, type);
+          const tPartnerShare = round2((tComm * tPct) / 100);
           types.push({
             type,
             gmv: round2(tGmv),
@@ -449,6 +452,7 @@ export function computeMonthlySummary(
             itemCount: typeItems.length,
           });
           cGmv += tGmv; cComm += tComm; cSP += tSP; cCount += typeItems.length;
+          cPartnerShare += tPartnerShare;
         }
         types.sort((a, b) => b.gmv - a.gmv);
         categories.push({
@@ -460,17 +464,20 @@ export function computeMonthlySummary(
           types,
         });
         pGmv += cGmv; pComm += cComm; pSP += cSP; pCount += cCount;
+        pPartnerShare += cPartnerShare;
       }
       categories.sort((a, b) => b.gmv - a.gmv);
-      const pct = shareMap.get(project) ?? 0;
-      const pPartnerShare = round2((pComm * pct) / 100);
-      const pPlatformRevenue = round2(pComm - pPartnerShare);
+      // Blended effective partner-share rate across all types under this project
+      // (each type can have its own configured %, so the project-level % is derived).
+      const pPartnerShareRounded = round2(pPartnerShare);
+      const pBlendedPct = pComm > 0 ? Math.round((pPartnerShareRounded / pComm) * 10000) / 100 : 0;
+      const pPlatformRevenue = round2(pComm - pPartnerShareRounded);
       projects.push({
         project,
         gmv: round2(pGmv),
         commission: round2(pComm),
-        partnerSharePercent: pct,
-        partnerShare: pPartnerShare,
+        partnerSharePercent: pBlendedPct,
+        partnerShare: pPartnerShareRounded,
         platformRevenue: pPlatformRevenue,
         sellerPayout: round2(pSP),
         itemCount: pCount,

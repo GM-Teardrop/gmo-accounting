@@ -7,6 +7,7 @@ import { Trash2, Plus } from "lucide-react";
 interface Share {
   id: string;
   projectName: string;
+  itemType?: string;
   sharePercent: number;
 }
 
@@ -19,6 +20,7 @@ export default function PartnerSharesPage() {
   const [saving, setSaving] = useState(false);
 
   const [projectName, setProjectName] = useState("");
+  const [itemType, setItemType] = useState("");
   const [sharePercent, setSharePercent] = useState("0");
 
   const fetchShares = useCallback(() => {
@@ -48,7 +50,11 @@ export default function PartnerSharesPage() {
       const res = await fetch("/api/partner-shares", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ projectName: projectName.trim(), sharePercent: pct }),
+        body: JSON.stringify({
+          projectName: projectName.trim(),
+          itemType: itemType.trim(),
+          sharePercent: pct,
+        }),
       });
       const data = await res.json();
       if (data.error) {
@@ -56,6 +62,7 @@ export default function PartnerSharesPage() {
         return;
       }
       setProjectName("");
+      setItemType("");
       setSharePercent("0");
       fetchShares();
     } catch (e: unknown) {
@@ -71,7 +78,11 @@ export default function PartnerSharesPage() {
       const res = await fetch("/api/partner-shares", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ projectName: s.projectName, sharePercent: pct }),
+        body: JSON.stringify({
+          projectName: s.projectName,
+          itemType: s.itemType ?? "",
+          sharePercent: pct,
+        }),
       });
       const data = await res.json();
       if (data.error) {
@@ -102,9 +113,13 @@ export default function PartnerSharesPage() {
     <div>
       <h1 className="text-2xl font-bold mb-6">Partner Shares</h1>
       <p className="text-sm text-gray-500 mb-4">
-        Set the partner share percentage per project. Partner share is deducted from
-        commission when computing Platform Revenue in the Monthly Summary report.
-        Projects without an entry default to 0%.
+        Set the partner share percentage per project, optionally scoped to a specific
+        item type (e.g. <code className="text-gray-400">express</code>,{" "}
+        <code className="text-gray-400">rav</code>,{" "}
+        <code className="text-gray-400">official</code>). Leave Item Type empty to make
+        the entry a wildcard — it applies to any type under the project that doesn&apos;t have
+        its own explicit entry. Partner share is deducted from commission when computing
+        Platform Revenue in the Monthly Summary report. Projects without an entry default to 0%.
       </p>
 
       {error && (
@@ -124,6 +139,16 @@ export default function PartnerSharesPage() {
               value={projectName}
               onChange={(e) => setProjectName(e.target.value)}
               placeholder="e.g. I Love Burger"
+              className="bg-gray-800 border border-gray-700 rounded px-3 py-1.5 text-sm text-gray-200 placeholder-gray-600 w-56"
+            />
+          </div>
+          <div>
+            <label className="block text-xs text-gray-500 mb-1">Item Type (optional)</label>
+            <input
+              type="text"
+              value={itemType}
+              onChange={(e) => setItemType(e.target.value)}
+              placeholder="e.g. official (empty = all types)"
               className="bg-gray-800 border border-gray-700 rounded px-3 py-1.5 text-sm text-gray-200 placeholder-gray-600 w-56"
             />
           </div>
@@ -156,6 +181,7 @@ export default function PartnerSharesPage() {
           <thead>
             <tr className="border-b border-gray-800 text-gray-400 text-left">
               <th className="px-4 py-3 font-medium">Project</th>
+              <th className="px-4 py-3 font-medium w-48">Item Type</th>
               <th className="px-4 py-3 font-medium w-40">Partner Share %</th>
               <th className="px-4 py-3 font-medium w-16"></th>
             </tr>
@@ -164,7 +190,7 @@ export default function PartnerSharesPage() {
             {loading ? (
               Array.from({ length: 2 }).map((_, i) => (
                 <tr key={i} className="border-b border-gray-800/50">
-                  {Array.from({ length: 3 }).map((_, j) => (
+                  {Array.from({ length: 4 }).map((_, j) => (
                     <td key={j} className="px-4 py-3">
                       <div className="h-4 bg-gray-800 rounded animate-pulse" />
                     </td>
@@ -173,7 +199,7 @@ export default function PartnerSharesPage() {
               ))
             ) : shares.length === 0 ? (
               <tr>
-                <td colSpan={3} className="px-4 py-8 text-center text-gray-500">
+                <td colSpan={4} className="px-4 py-8 text-center text-gray-500">
                   No partner shares configured. Default: 0% for all projects.
                 </td>
               </tr>
@@ -181,6 +207,13 @@ export default function PartnerSharesPage() {
               shares.map((s) => (
                 <tr key={s.id} className="border-b border-gray-800/50 hover:bg-gray-800/30">
                   <td className="px-4 py-3 text-gray-200 font-medium">{s.projectName}</td>
+                  <td className="px-4 py-3 text-gray-300 text-xs">
+                    {s.itemType ? (
+                      <code className="bg-gray-800 px-2 py-0.5 rounded text-gray-200">{s.itemType}</code>
+                    ) : (
+                      <span className="text-gray-500 italic">all types</span>
+                    )}
+                  </td>
                   <td className="px-4 py-3">
                     <input
                       type="number"

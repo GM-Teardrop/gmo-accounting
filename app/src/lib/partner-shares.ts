@@ -6,6 +6,9 @@ const SHARES_PATH = path.join(process.cwd(), "config", "partner-shares.json");
 export interface PartnerShareEntry {
   id: string;
   projectName: string;
+  // Optional: when omitted/empty, this entry is the wildcard for the project
+  // (applies to any item type that doesn't have an explicit entry).
+  itemType?: string;
   sharePercent: number; // 0-100
 }
 
@@ -14,10 +17,8 @@ const DEFAULTS: Omit<PartnerShareEntry, "id">[] = [
   { projectName: "Reto Hub", sharePercent: 0 },
 ];
 
-let _cache: Map<string, number> | null = null;
-
-export function clearPartnerSharesCache() {
-  _cache = null;
+function shareKey(projectName: string, itemType?: string | null): string {
+  return `${projectName}|${itemType ?? ""}`;
 }
 
 export function readPartnerShares(): PartnerShareEntry[] {
@@ -42,17 +43,17 @@ export function writePartnerShares(entries: PartnerShareEntry[]): void {
   const dir = path.dirname(SHARES_PATH);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(SHARES_PATH, JSON.stringify(entries, null, 2));
-  _cache = null;
 }
 
+// Kept for callers — no in-memory cache to invalidate, but the named export
+// is referenced by the API route and the project-mappings flow.
+export function clearPartnerSharesCache(): void {}
+
 export function loadPartnerSharesMap(): Map<string, number> {
-  // Always read from file — no in-memory cache. The file is tiny and
-  // Next.js dev server module duplication can cause stale caches that
-  // persist after the user updates settings.
   const entries = readPartnerShares();
   const map = new Map<string, number>();
   for (const e of entries) {
-    map.set(e.projectName, Number(e.sharePercent) || 0);
+    map.set(shareKey(e.projectName, e.itemType), Number(e.sharePercent) || 0);
   }
   return map;
 }
@@ -60,6 +61,11 @@ export function loadPartnerSharesMap(): Map<string, number> {
 export function getPartnerSharePercent(
   map: Map<string, number>,
   projectName: string,
+  itemType?: string | null,
 ): number {
-  return map.get(projectName) ?? 0;
+  if (itemType) {
+    const exact = map.get(shareKey(projectName, itemType));
+    if (exact !== undefined) return exact;
+  }
+  return map.get(shareKey(projectName, "")) ?? 0;
 }
