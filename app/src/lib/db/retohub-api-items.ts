@@ -322,6 +322,7 @@ export interface MonthlySummaryType {
   itemCount: number;
   partnerSharePercent: number;
   partnerShare: number;
+  platformRevenue: number;
 }
 
 export interface MonthlySummaryCategory {
@@ -330,6 +331,8 @@ export interface MonthlySummaryCategory {
   commission: number;
   sellerPayout: number;
   itemCount: number;
+  partnerShare: number;
+  platformRevenue: number;
   types: MonthlySummaryType[];
 }
 
@@ -455,17 +458,21 @@ export function computeMonthlySummary(
             itemCount: typeItems.length,
             partnerSharePercent: tPct,
             partnerShare: tPartnerShare,
+            platformRevenue: round2(tComm - tPartnerShare),
           });
           cGmv += tGmv; cComm += tComm; cSP += tSP; cCount += typeItems.length;
           cPartnerShare += tPartnerShare;
         }
         types.sort((a, b) => b.gmv - a.gmv);
+        const cPartnerShareRounded = round2(cPartnerShare);
         categories.push({
           category,
           gmv: round2(cGmv),
           commission: round2(cComm),
           sellerPayout: round2(cSP),
           itemCount: cCount,
+          partnerShare: cPartnerShareRounded,
+          platformRevenue: round2(cComm - cPartnerShareRounded),
           types,
         });
         pGmv += cGmv; pComm += cComm; pSP += cSP; pCount += cCount;

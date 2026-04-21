@@ -14,6 +14,7 @@ interface SummaryType {
   itemCount: number;
   partnerSharePercent: number;
   partnerShare: number;
+  platformRevenue: number;
 }
 
 interface SummaryCategory {
@@ -22,6 +23,8 @@ interface SummaryCategory {
   commission: number;
   sellerPayout: number;
   itemCount: number;
+  partnerShare: number;
+  platformRevenue: number;
   types: SummaryType[];
 }
 
@@ -447,8 +450,8 @@ export default function MonthlySummaryPage() {
                                       <td className="px-4 py-2 text-right font-mono text-gray-400 text-xs">{formatAmount(cat.gmv)}</td>
                                       <td className="px-4 py-2 text-right font-mono text-gray-500 text-xs">{formatAmount(cat.commission)}</td>
                                       <td className="px-4 py-2"></td>
-                                      <td className="px-4 py-2"></td>
-                                      <td className="px-4 py-2"></td>
+                                      <td className="px-4 py-2 text-right font-mono text-amber-400/80 text-xs">{cat.partnerShare > 0 ? formatAmount(cat.partnerShare) : "—"}</td>
+                                      <td className="px-4 py-2 text-right font-mono text-gray-500 text-xs">{formatAmount(cat.platformRevenue)}</td>
                                       <td className="px-4 py-2 text-right font-mono text-gray-500 text-xs">{formatAmount(cat.sellerPayout)}</td>
                                       <td className="px-4 py-2 text-right text-gray-500 text-xs">{cat.itemCount.toLocaleString()}</td>
                                     </tr>
@@ -471,7 +474,9 @@ export default function MonthlySummaryPage() {
                                         <td className="px-4 py-1.5 text-right font-mono text-amber-400/70 text-xs">
                                           {t.partnerShare > 0 ? formatAmount(t.partnerShare) : "—"}
                                         </td>
-                                        <td className="px-4 py-1.5"></td>
+                                        <td className="px-4 py-1.5 text-right font-mono text-gray-600 text-xs">
+                                          {formatAmount(t.platformRevenue)}
+                                        </td>
                                         <td className="px-4 py-1.5 text-right font-mono text-gray-600 text-xs">
                                           {t.sellerPayout > 0 ? formatAmount(t.sellerPayout) : "—"}
                                         </td>
