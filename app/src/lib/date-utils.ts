@@ -73,14 +73,14 @@ export function getThisMonthRange(): { from: string; to: string } {
   };
 }
 
-/** Two full previous calendar months (not including the current month). */
+/** Previous month + current month (full calendar ranges, end of this month). */
 export function getLast2MonthsRange(): { from: string; to: string } {
   const now = nowLocal();
   const y = now.getUTCFullYear();
   const m = now.getUTCMonth();
   return {
-    from: isoDate(new Date(Date.UTC(y, m - 2, 1))),
-    to: isoDate(new Date(Date.UTC(y, m, 0))), // last day of m-1
+    from: isoDate(new Date(Date.UTC(y, m - 1, 1))),  // 1st of previous month
+    to: isoDate(new Date(Date.UTC(y, m + 1, 0))),    // last day of current month
   };
 }
 
