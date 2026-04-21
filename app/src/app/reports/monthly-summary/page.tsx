@@ -408,7 +408,7 @@ export default function MonthlySummaryPage() {
                                     )}
                                   </span>
                                 </td>
-                                <td className="px-4 py-2.5 text-right font-mono text-gray-300">{formatAmount(proj.gmv)}</td>
+                                <td className="px-4 py-2.5"></td>
                                 <td className="px-4 py-2.5 text-right font-mono text-gray-300">{formatAmount(proj.gmv)}</td>
                                 <td className="px-4 py-2.5 text-right font-mono text-gray-400">{formatAmount(proj.commission)}</td>
                                 <td className="px-4 py-2.5"></td>
@@ -438,7 +438,7 @@ export default function MonthlySummaryPage() {
                                           </span>
                                         </span>
                                       </td>
-                                      <td className="px-4 py-2 text-right font-mono text-gray-400 text-xs">{formatAmount(cat.gmv)}</td>
+                                      <td className="px-4 py-2"></td>
                                       <td className="px-4 py-2 text-right font-mono text-gray-400 text-xs">{formatAmount(cat.gmv)}</td>
                                       <td className="px-4 py-2 text-right font-mono text-gray-500 text-xs">{formatAmount(cat.commission)}</td>
                                       <td className="px-4 py-2"></td>
@@ -452,7 +452,7 @@ export default function MonthlySummaryPage() {
                                     {catExpanded && cat.types.map((t) => (
                                       <tr key={`${catKey}:${t.type}`} className="border-b border-gray-800/10">
                                         <td className="pl-24 pr-4 py-1.5 text-gray-600 text-xs">{t.type}</td>
-                                        <td className="px-4 py-1.5 text-right font-mono text-gray-600 text-xs">{formatAmount(t.gmv)}</td>
+                                        <td className="px-4 py-1.5"></td>
                                         <td className="px-4 py-1.5 text-right font-mono text-gray-600 text-xs">{formatAmount(t.gmv)}</td>
                                         <td className="px-4 py-1.5 text-right font-mono text-gray-600 text-xs">{formatAmount(t.commission)}</td>
                                         <td className="px-4 py-1.5"></td>
