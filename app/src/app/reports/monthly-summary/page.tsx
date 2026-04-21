@@ -169,6 +169,15 @@ export default function MonthlySummaryPage() {
     { gross: 0, net: 0, fee: 0, count: 0 },
   );
 
+  // Per-month seller payable lookup (for the Withdraws table)
+  const payableByMonth = new Map<string, number>(
+    data.map((row) => [row.month, row.sellerPayout]),
+  );
+  const withdrawPayableTotal = withdraws.reduce(
+    (sum, row) => sum + (payableByMonth.get(row.month) ?? 0),
+    0,
+  );
+
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
@@ -263,6 +272,7 @@ export default function MonthlySummaryPage() {
                 <th className="px-4 py-3 font-medium text-right">Gross</th>
                 <th className="px-4 py-3 font-medium text-right">Net to Bank</th>
                 <th className="px-4 py-3 font-medium text-right">Fee Income</th>
+                <th className="px-4 py-3 font-medium text-right">Period Seller Payable</th>
                 <th className="px-4 py-3 font-medium text-right">Count</th>
               </tr>
             </thead>
@@ -270,7 +280,7 @@ export default function MonthlySummaryPage() {
               {loading ? (
                 Array.from({ length: 2 }).map((_, i) => (
                   <tr key={i} className="border-b border-gray-800/50">
-                    {Array.from({ length: 5 }).map((_, j) => (
+                    {Array.from({ length: 6 }).map((_, j) => (
                       <td key={j} className="px-4 py-3">
                         <div className="h-4 bg-gray-800 rounded animate-pulse" />
                       </td>
@@ -279,27 +289,32 @@ export default function MonthlySummaryPage() {
                 ))
               ) : withdraws.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-gray-500">
+                  <td colSpan={6} className="px-4 py-8 text-center text-gray-500">
                     No withdraws in range
                   </td>
                 </tr>
               ) : (
                 <>
-                  {withdraws.map((row) => (
-                    <tr key={row.month} className="border-b border-gray-800/50 hover:bg-gray-800/30">
-                      <td className="px-4 py-3 font-medium text-gray-100">{formatMonth(row.month)}</td>
-                      <td className="px-4 py-3 text-right font-mono text-gray-200">{formatAmount(row.gross)}</td>
-                      <td className="px-4 py-3 text-right font-mono text-gray-300">{formatAmount(row.net)}</td>
-                      <td className="px-4 py-3 text-right font-mono text-emerald-300">{formatAmount(row.fee)}</td>
-                      <td className="px-4 py-3 text-right text-gray-300">{row.count.toLocaleString()}</td>
-                    </tr>
-                  ))}
+                  {withdraws.map((row) => {
+                    const payable = payableByMonth.get(row.month) ?? 0;
+                    return (
+                      <tr key={row.month} className="border-b border-gray-800/50 hover:bg-gray-800/30">
+                        <td className="px-4 py-3 font-medium text-gray-100">{formatMonth(row.month)}</td>
+                        <td className="px-4 py-3 text-right font-mono text-gray-200">{formatAmount(row.gross)}</td>
+                        <td className="px-4 py-3 text-right font-mono text-gray-300">{formatAmount(row.net)}</td>
+                        <td className="px-4 py-3 text-right font-mono text-emerald-300">{formatAmount(row.fee)}</td>
+                        <td className="px-4 py-3 text-right font-mono text-gray-200">{payable > 0 ? formatAmount(payable) : "—"}</td>
+                        <td className="px-4 py-3 text-right text-gray-300">{row.count.toLocaleString()}</td>
+                      </tr>
+                    );
+                  })}
                   {withdraws.length > 1 && (
                     <tr className="border-t-2 border-gray-700 bg-gray-800/50">
                       <td className="px-4 py-3 font-bold text-gray-100">Total</td>
                       <td className="px-4 py-3 text-right font-mono font-bold text-gray-100">{formatAmount(withdrawTotals.gross)}</td>
                       <td className="px-4 py-3 text-right font-mono font-bold text-gray-200">{formatAmount(withdrawTotals.net)}</td>
                       <td className="px-4 py-3 text-right font-mono font-bold text-emerald-300">{formatAmount(withdrawTotals.fee)}</td>
+                      <td className="px-4 py-3 text-right font-mono font-bold text-gray-100">{withdrawPayableTotal > 0 ? formatAmount(withdrawPayableTotal) : "—"}</td>
                       <td className="px-4 py-3 text-right font-bold text-gray-300">{withdrawTotals.count.toLocaleString()}</td>
                     </tr>
                   )}
