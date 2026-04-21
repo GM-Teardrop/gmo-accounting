@@ -88,10 +88,12 @@ export async function exportToExcel(filename: string, sheets: ExcelSheet[]): Pro
       }
     }
 
-    // Per-row bold
+    // Per-row bold — merge into each cell so per-column font colors survive
     for (const r of sheet.boldRows ?? []) {
       const row = ws.getRow(r + 1);
-      row.font = { ...(row.font ?? {}), bold: true };
+      row.eachCell((cell) => {
+        cell.font = { ...(cell.font ?? {}), bold: true };
+      });
     }
 
     // Per-row custom font color
@@ -114,11 +116,11 @@ export async function exportToExcel(filename: string, sheets: ExcelSheet[]): Pro
       }
     }
 
-    // Highlight rows — bold + light yellow fill
+    // Highlight rows — bold + light yellow fill (merge per cell so per-column colors survive)
     for (const r of sheet.highlightRows ?? []) {
       const row = ws.getRow(r + 1);
-      row.font = { ...(row.font ?? {}), bold: true };
       row.eachCell((cell) => {
+        cell.font = { ...(cell.font ?? {}), bold: true };
         cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: HIGHLIGHT_ARGB } };
       });
     }
