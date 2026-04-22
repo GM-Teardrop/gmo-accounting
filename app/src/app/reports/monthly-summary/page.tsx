@@ -63,11 +63,23 @@ interface WithdrawMonthRow {
   count: number;
 }
 
+type MemoTarget = "sale_gross" | "sale_payable" | "withdraw_payable" | "gateway_paid";
+type MemoTargetTotals = Record<MemoTarget, number>;
+
+const EMPTY_MEMO_TOTALS: MemoTargetTotals = {
+  sale_gross: 0,
+  sale_payable: 0,
+  withdraw_payable: 0,
+  gateway_paid: 0,
+};
+
 interface ApiResponse {
   data: MonthRow[];
   withdraws?: WithdrawMonthRow[];
   gatewayPaid?: number;
   openingBalance?: number;
+  memoAdjustments?: Record<string, MemoTargetTotals>; // YYYY-MM → target totals
+  memoTotals?: MemoTargetTotals;
   error?: string;
 }
 
@@ -99,6 +111,8 @@ export default function MonthlySummaryPage() {
   const [withdraws, setWithdraws] = useState<WithdrawMonthRow[]>([]);
   const [gatewayPaid, setGatewayPaid] = useState(0);
   const [openingBalance, setOpeningBalance] = useState(0);
+  const [memoAdjustments, setMemoAdjustments] = useState<Record<string, MemoTargetTotals>>({});
+  const [memoTotals, setMemoTotals] = useState<MemoTargetTotals>(EMPTY_MEMO_TOTALS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -135,6 +149,8 @@ export default function MonthlySummaryPage() {
           setWithdraws(res.withdraws ?? []);
           setGatewayPaid(res.gatewayPaid ?? 0);
           setOpeningBalance(res.openingBalance ?? 0);
+          setMemoAdjustments(res.memoAdjustments ?? {});
+          setMemoTotals(res.memoTotals ?? EMPTY_MEMO_TOTALS);
           setError(null);
           // Auto-expand all months
           const keys = new Set<string>();
@@ -184,16 +200,36 @@ export default function MonthlySummaryPage() {
     { gross: 0, net: 0, fee: 0, count: 0 },
   );
 
-  // Per-month seller payable lookup (for the Withdraws table)
+  // Per-month memo adjustment lookup (defaults to empty totals)
+  function memoFor(month: string): MemoTargetTotals {
+    return memoAdjustments[month] ?? EMPTY_MEMO_TOTALS;
+  }
+
+  // Per-month seller payable lookup (for the Withdraws table) — sales side, +
+  // any sale_payable memo adjustment (so the "what we owe per month" figure
+  // honors manual corrections).
   const payableByMonth = new Map<string, number>(
-    data.map((row) => [row.month, row.sellerPayout]),
+    data.map((row) => [row.month, row.sellerPayout + memoFor(row.month).sale_payable]),
   );
+  // Adjustment for withdraw months not present in `data` — those still need
+  // their sale_payable bump applied.
+  for (const [month, t] of Object.entries(memoAdjustments)) {
+    if (!payableByMonth.has(month) && t.sale_payable) {
+      payableByMonth.set(month, t.sale_payable);
+    }
+  }
+
+  // Period Seller A/P shown in the Withdraws table = payable + withdraw_payable
+  // memo adjustment for that month.
+  function withdrawPayableForMonth(month: string): number {
+    return (payableByMonth.get(month) ?? 0) + memoFor(month).withdraw_payable;
+  }
   const withdrawPayableTotal = withdraws.reduce(
-    (sum, row) => sum + (payableByMonth.get(row.month) ?? 0),
+    (sum, row) => sum + withdrawPayableForMonth(row.month),
     0,
   );
 
-  // Per-month running A/P balance — walk the union of sales+withdraws months
+  // Per-month running A/P balance — walk the union of sales+withdraws+memo months
   // so a sales-only month between two withdraw months still affects the next
   // withdraw row's opening balance. Sign convention matches Retohub Withdraws:
   //   closing = opening − sellerPayout + net + fee
@@ -202,10 +238,12 @@ export default function MonthlySummaryPage() {
     const allMonths = new Set<string>();
     data.forEach((d) => allMonths.add(d.month));
     withdraws.forEach((w) => allMonths.add(w.month));
+    Object.keys(memoAdjustments).forEach((m) => allMonths.add(m));
     const sorted = [...allMonths].sort();
     let running = openingBalance;
     for (const month of sorted) {
       const opening = running;
+      // sellerPayout already includes sale_payable memo adjustment (via payableByMonth).
       const sellerPayout = payableByMonth.get(month) ?? 0;
       const wd = withdraws.find((w) => w.month === month);
       const net = wd?.net ?? 0;
@@ -215,10 +253,20 @@ export default function MonthlySummaryPage() {
       running = closing;
     }
   }
-  // Period closing = opening − all sales payable + all net withdraws + all fees.
-  const totalSalesPayout = data.reduce((s, d) => s + d.sellerPayout, 0);
+  // Period closing = opening − all sales payable (incl. sale_payable memos) + Σ net + Σ fee.
+  const totalSalesPayout = data.reduce((s, d) => s + d.sellerPayout, 0) + memoTotals.sale_payable;
   const periodClosingBalance =
     openingBalance - totalSalesPayout + withdrawTotals.net + withdrawTotals.fee;
+
+  // Memo-adjusted totals used by Sales table, Reconciliation panel, and Export.
+  const adjustedGrossReceived = totals.grossReceived + memoTotals.sale_gross;
+  const adjustedSellerPayout = totals.sellerPayout + memoTotals.sale_payable;
+  const adjustedGatewayPaid = gatewayPaid + memoTotals.gateway_paid;
+  const hasMemoAdjustments =
+    memoTotals.sale_gross !== 0 ||
+    memoTotals.sale_payable !== 0 ||
+    memoTotals.withdraw_payable !== 0 ||
+    memoTotals.gateway_paid !== 0;
 
   async function handleExport() {
     // Tailwind → Excel ARGB (Excel-readable on white background)
@@ -227,20 +275,21 @@ export default function MonthlySummaryPage() {
 
     const sheets: ExcelSheet[] = [];
 
-    // 1) Reconciliation — divider between sections + highlight Difference rows
-    const salesDiff = totals.grossReceived - gatewayPaid;
-    const payableDiff = withdrawPayableTotal - totals.sellerPayout;
+    // 1) Reconciliation — divider between sections + highlight Difference rows.
+    // Values include memo adjustments to match the on-screen panel.
+    const salesDiff = adjustedGrossReceived - adjustedGatewayPaid;
+    const payableDiff = withdrawPayableTotal - adjustedSellerPayout;
     sheets.push({
       name: "Reconciliation",
       hasHeader: true,
       columnWidths: [50, 36, 18],
       rows: [
         ["Section", "Label", "Amount"],
-        ["Sales Received vs Payment Gateway", "Sales Gross Received", totals.grossReceived],
-        ["Sales Received vs Payment Gateway", "Payment Gateway (paid)", gatewayPaid],
+        ["Sales Received vs Payment Gateway", "Sales Gross Received", adjustedGrossReceived],
+        ["Sales Received vs Payment Gateway", "Payment Gateway (paid)", adjustedGatewayPaid],
         ["Sales Received vs Payment Gateway", "Difference", salesDiff],
         ["Withdraws Period Seller A/P vs Sales Seller A/P", "Withdraws → Period Seller A/P", withdrawPayableTotal],
-        ["Withdraws Period Seller A/P vs Sales Seller A/P", "Sales → Seller A/P", totals.sellerPayout],
+        ["Withdraws Period Seller A/P vs Sales Seller A/P", "Sales → Seller A/P", adjustedSellerPayout],
         ["Withdraws Period Seller A/P vs Sales Seller A/P", "Difference", payableDiff],
       ],
       borderBottomRows: [3],   // underline after section 1's Difference
@@ -257,7 +306,7 @@ export default function MonthlySummaryPage() {
       withdrawRows.push([
         formatMonth(row.month),
         ap?.opening ?? 0,
-        payableByMonth.get(row.month) ?? 0,
+        withdrawPayableForMonth(row.month),
         row.gross,
         row.net,
         THIRD_PARTY_FEE_PER_TX * row.count,
@@ -306,11 +355,12 @@ export default function MonthlySummaryPage() {
     const projectRowIdxs: number[] = []; // single border-bottom (separates projects)
 
     for (const m of data) {
+      const mMemo = memoFor(m.month);
       monthRowIdxs.push(salesRows.length);
       salesRows.push([
         formatMonth(m.month), "", "", "",
-        m.grossReceived, m.gmv, m.commission, m.paymentFees,
-        "", m.partnerShare, m.platformRevenue, m.sellerPayout, m.itemCount,
+        m.grossReceived + mMemo.sale_gross, m.gmv, m.commission, m.paymentFees,
+        "", m.partnerShare, m.platformRevenue, m.sellerPayout + mMemo.sale_payable, m.itemCount,
       ]);
       for (const p of m.projects) {
         projectRowIdxs.push(salesRows.length);
@@ -341,8 +391,8 @@ export default function MonthlySummaryPage() {
       salesTotalIdx = salesRows.length;
       salesRows.push([
         "TOTAL", "", "", "",
-        totals.grossReceived, totals.gmv, totals.commission, totals.paymentFees,
-        "", totals.partnerShare, totals.platformRevenue, totals.sellerPayout, totals.itemCount,
+        adjustedGrossReceived, totals.gmv, totals.commission, totals.paymentFees,
+        "", totals.partnerShare, totals.platformRevenue, adjustedSellerPayout, totals.itemCount,
       ]);
     }
 
@@ -360,6 +410,44 @@ export default function MonthlySummaryPage() {
         10: { font: { color: EMERALD_ARGB } }, // Platform Revenue
       },
     });
+
+    // 4) Memos — fetch the memo list for the date range so the export shows
+    //    every adjustment that fed into the totals above.
+    if (hasMemoAdjustments) {
+      try {
+        const params = new URLSearchParams({ from: dateFrom, to: dateTo });
+        const res = await fetch(`/api/memos?${params}`);
+        const body = await res.json();
+        const memos: Array<{ date: string; target: string; amount: number; description: string; reference: string | null }> =
+          body?.data ?? [];
+        const memoLabels: Record<string, string> = {
+          sale_gross: "Sale → Gross Received",
+          sale_payable: "Sale → Seller A/P",
+          withdraw_payable: "Withdraw → Period Seller A/P",
+          gateway_paid: "Gateway → Paid",
+        };
+        const memoRows: ExcelSheet["rows"] = [["Date", "Target", "Amount", "Description", "Reference"]];
+        for (const m of memos) {
+          memoRows.push([m.date, memoLabels[m.target] ?? m.target, m.amount, m.description, m.reference ?? ""]);
+        }
+        // Per-target totals row at the bottom for quick reading.
+        memoRows.push([
+          "TOTAL", "",
+          memoTotals.sale_gross + memoTotals.sale_payable + memoTotals.withdraw_payable + memoTotals.gateway_paid,
+          `sale_gross ${formatAmount(memoTotals.sale_gross)} · sale_payable ${formatAmount(memoTotals.sale_payable)} · withdraw_payable ${formatAmount(memoTotals.withdraw_payable)} · gateway_paid ${formatAmount(memoTotals.gateway_paid)}`,
+          "",
+        ]);
+        sheets.push({
+          name: "Memos",
+          hasHeader: true,
+          rows: memoRows,
+          columnWidths: [14, 32, 14, 56, 22],
+          highlightRows: memoRows.length > 1 ? [memoRows.length - 1] : [],
+        });
+      } catch {
+        // Silent fail — exporting the rest of the workbook is more useful than blocking.
+      }
+    }
 
     await exportToExcel(`monthly-summary-${dateRangeSlug(dateFrom, dateTo)}`, sheets);
   }
@@ -390,15 +478,25 @@ export default function MonthlySummaryPage() {
 
       {/* Reconciliation */}
       {(() => {
-        const salesDiff = totals.grossReceived - gatewayPaid;
-        const payableDiff = withdrawPayableTotal - totals.sellerPayout;
+        const salesDiff = adjustedGrossReceived - adjustedGatewayPaid;
+        const payableDiff = withdrawPayableTotal - adjustedSellerPayout;
         const ok = (n: number) => Math.abs(n) < 0.01;
         const diffClass = (n: number) =>
           ok(n) ? "text-emerald-400" : "text-amber-300";
 
         return (
           <>
-            <h2 className="text-lg font-semibold text-gray-200 mb-3">Reconciliation</h2>
+            <div className="flex items-center gap-3 mb-3">
+              <h2 className="text-lg font-semibold text-gray-200">Reconciliation</h2>
+              {hasMemoAdjustments && (
+                <span
+                  className="text-xs px-2 py-0.5 rounded bg-amber-900/30 border border-amber-800/60 text-amber-300"
+                  title={`Memo adjustments — sale_gross: ${formatAmount(memoTotals.sale_gross)}, sale_payable: ${formatAmount(memoTotals.sale_payable)}, withdraw_payable: ${formatAmount(memoTotals.withdraw_payable)}, gateway_paid: ${formatAmount(memoTotals.gateway_paid)}`}
+                >
+                  Memo adjustments applied
+                </span>
+              )}
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
               {/* Sales vs Payment Gateway */}
               <div className="bg-gray-900 border border-gray-800 rounded-lg p-4">
@@ -408,11 +506,11 @@ export default function MonthlySummaryPage() {
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between">
                     <span className="text-gray-300">Sales Gross Received</span>
-                    <span className="font-mono text-gray-100">{loading ? "—" : formatAmount(totals.grossReceived)}</span>
+                    <span className="font-mono text-gray-100">{loading ? "—" : formatAmount(adjustedGrossReceived)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-300">Payment Gateway (paid)</span>
-                    <span className="font-mono text-gray-100">{loading ? "—" : formatAmount(gatewayPaid)}</span>
+                    <span className="font-mono text-gray-100">{loading ? "—" : formatAmount(adjustedGatewayPaid)}</span>
                   </div>
                   <div className="border-t border-gray-800 pt-2 flex justify-between">
                     <span className="text-gray-400">Difference</span>
@@ -435,7 +533,7 @@ export default function MonthlySummaryPage() {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-300">Sales → Seller A/P</span>
-                    <span className="font-mono text-gray-100">{loading ? "—" : formatAmount(totals.sellerPayout)}</span>
+                    <span className="font-mono text-gray-100">{loading ? "—" : formatAmount(adjustedSellerPayout)}</span>
                   </div>
                   <div className="border-t border-gray-800 pt-2 flex justify-between">
                     <span className="text-gray-400">Difference</span>
@@ -488,7 +586,7 @@ export default function MonthlySummaryPage() {
               ) : (
                 <>
                   {withdraws.map((row) => {
-                    const payable = payableByMonth.get(row.month) ?? 0;
+                    const payable = withdrawPayableForMonth(row.month);
                     const thirdPartyFee = THIRD_PARTY_FEE_PER_TX * row.count;
                     const platformFee = PLATFORM_FEE_INCOME_PER_TX * row.count;
                     const ap = apByMonth.get(row.month);
@@ -565,6 +663,9 @@ export default function MonthlySummaryPage() {
                 <>
                   {data.map((row) => {
                     const monthExpanded = expanded.has(row.month);
+                    const memo = memoFor(row.month);
+                    const grossWithMemo = row.grossReceived + memo.sale_gross;
+                    const sellerPayoutWithMemo = row.sellerPayout + memo.sale_payable;
                     return (
                       <Fragment key={row.month}>
                         {/* Month row */}
@@ -576,15 +677,23 @@ export default function MonthlySummaryPage() {
                             <span className="inline-flex items-center gap-2">
                               {monthExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                               {formatMonth(row.month)}
+                              {(memo.sale_gross !== 0 || memo.sale_payable !== 0) && (
+                                <span
+                                  className="text-[10px] text-amber-400/80"
+                                  title={`Memo: sale_gross ${formatAmount(memo.sale_gross)}, sale_payable ${formatAmount(memo.sale_payable)}`}
+                                >
+                                  ✎
+                                </span>
+                              )}
                             </span>
                           </td>
-                          <td className="px-4 py-3 text-right font-mono font-medium text-gray-100">{formatAmount(row.grossReceived)}</td>
+                          <td className="px-4 py-3 text-right font-mono font-medium text-gray-100">{formatAmount(grossWithMemo)}</td>
                           <td className="px-4 py-3 text-right font-mono text-gray-200">{formatAmount(row.gmv)}</td>
                           <td className="px-4 py-3 text-right font-mono text-gray-300">{formatAmount(row.commission)}</td>
                           <td className="px-4 py-3 text-right font-mono text-gray-300">{formatAmount(row.paymentFees)}</td>
                           <td className="px-4 py-3 text-right font-mono text-amber-300">{row.partnerShare > 0 ? formatAmount(row.partnerShare) : "—"}</td>
                           <td className="px-4 py-3 text-right font-mono text-emerald-300">{formatAmount(row.platformRevenue)}</td>
-                          <td className="px-4 py-3 text-right font-mono text-gray-200">{formatAmount(row.sellerPayout)}</td>
+                          <td className="px-4 py-3 text-right font-mono text-gray-200">{formatAmount(sellerPayoutWithMemo)}</td>
                           <td className="px-4 py-3 text-right text-gray-300">{row.itemCount.toLocaleString()}</td>
                         </tr>
 
@@ -690,13 +799,13 @@ export default function MonthlySummaryPage() {
                   {data.length > 1 && (
                     <tr className="border-t-2 border-gray-700 bg-gray-800/50">
                       <td className="px-4 py-3 font-bold text-gray-100">Total</td>
-                      <td className="px-4 py-3 text-right font-mono font-bold text-gray-100">{formatAmount(totals.grossReceived)}</td>
+                      <td className="px-4 py-3 text-right font-mono font-bold text-gray-100">{formatAmount(adjustedGrossReceived)}</td>
                       <td className="px-4 py-3 text-right font-mono font-bold text-gray-200">{formatAmount(totals.gmv)}</td>
                       <td className="px-4 py-3 text-right font-mono font-bold text-gray-300">{formatAmount(totals.commission)}</td>
                       <td className="px-4 py-3 text-right font-mono font-bold text-gray-300">{formatAmount(totals.paymentFees)}</td>
                       <td className="px-4 py-3 text-right font-mono font-bold text-amber-300">{totals.partnerShare > 0 ? formatAmount(totals.partnerShare) : "—"}</td>
                       <td className="px-4 py-3 text-right font-mono font-bold text-emerald-300">{formatAmount(totals.platformRevenue)}</td>
-                      <td className="px-4 py-3 text-right font-mono font-bold text-gray-200">{formatAmount(totals.sellerPayout)}</td>
+                      <td className="px-4 py-3 text-right font-mono font-bold text-gray-200">{formatAmount(adjustedSellerPayout)}</td>
                       <td className="px-4 py-3 text-right font-bold text-gray-300">{totals.itemCount.toLocaleString()}</td>
                     </tr>
                   )}

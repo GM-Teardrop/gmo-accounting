@@ -11,6 +11,7 @@ import {
 import { fetchVendorSalesItems } from "@/lib/db/retohub-vendor-items";
 import { fetchGmoGatewaySummary } from "@/lib/db/gmo-gateway";
 import { fetchAccountsPayableSummary } from "@/lib/db/retohub-payables";
+import { fetchMemoAdjustments } from "@/lib/db/app";
 import { loadPartnerSharesMap } from "@/lib/partner-shares";
 import type { TimeMode } from "@/lib/types";
 
@@ -41,12 +42,20 @@ export async function GET(request: NextRequest) {
       ? fetchAccountsPayableSummary(filter.dateRange.from, filter.dateRange.to, filter.timeMode)
       : Promise.resolve(null);
 
-    const [apiItems, vendorItems, withdraws, gatewaySummary, ap] = await Promise.all([
+    const memoPromise = filter.dateRange
+      ? fetchMemoAdjustments(filter.dateRange, filter.timeMode)
+      : Promise.resolve({
+          byTarget: { sale_gross: 0, sale_payable: 0, withdraw_payable: 0, gateway_paid: 0 },
+          byMonthAndTarget: {},
+        });
+
+    const [apiItems, vendorItems, withdraws, gatewaySummary, ap, memoAdj] = await Promise.all([
       fetchSalesBreakdownItems(filter),
       fetchVendorSalesItems(filter),
       computeMonthlyWithdraws(withdrawFilter),
       fetchGmoGatewaySummary(filter.dateRange, filter.timeMode),
       apPromise,
+      memoPromise,
     ]);
     const items = [...apiItems, ...vendorItems];
     const partnerShares = loadPartnerSharesMap();
@@ -55,7 +64,14 @@ export async function GET(request: NextRequest) {
     const gatewayPaid = gatewaySummary.byStatus.paid?.amount ?? 0;
     const openingBalance = ap?.openingBalance ?? 0;
 
-    return NextResponse.json({ data: months, withdraws, gatewayPaid, openingBalance });
+    return NextResponse.json({
+      data: months,
+      withdraws,
+      gatewayPaid,
+      openingBalance,
+      memoAdjustments: memoAdj.byMonthAndTarget,
+      memoTotals: memoAdj.byTarget,
+    });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "Failed to fetch monthly summary";
     return NextResponse.json({ error: msg }, { status: 500 });

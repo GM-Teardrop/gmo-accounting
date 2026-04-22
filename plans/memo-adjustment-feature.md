@@ -19,13 +19,13 @@ Tracking implementation of the plan in
 8. [x] Commit Phase 2.
 
 ### Phase 3 — Monthly Summary integration
-9. [ ] API route folds `fetchMemoAdjustments` into the response (`memoAdjustments` per month, `memoTotals` grand).
-10. [ ] Page applies adjustments to Sales totals, Withdraws Period Seller A/P column, A/P running balance, and both Reconciliation cards.
-11. [ ] Commit Phase 3.
+9. [x] API route folds `fetchMemoAdjustments` into the response (`memoAdjustments` per month, `memoTotals` grand).
+10. [x] Page applies adjustments to Sales totals (per-month + grand), Withdraws Period Seller A/P column (per-month + grand), A/P running balance, and both Reconciliation cards. Adds a discreet "Memo adjustments applied" badge near the Reconciliation header and a ✎ marker on adjusted month rows.
+11. [x] Commit Phase 3.
 
 ### Phase 4 — Excel export
-12. [ ] Add Memos tab to Monthly Summary export; add Export button on `/memos`.
-13. [ ] Commit Phase 4.
+12. [x] Add Memos tab to Monthly Summary export (only when adjustments exist); per-month and TOTAL row mirror on-screen adjusted values. Export button already present on `/memos` (added in Phase 2).
+13. [x] Commit Phase 4.
 
 ### Phase 5 — Cleanup
 14. [ ] Drop dead `memo` SOURCE_COLORS entry from `transactions/page.tsx`.
