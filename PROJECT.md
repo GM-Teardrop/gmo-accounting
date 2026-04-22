@@ -58,6 +58,7 @@ app/
 │   │   ├── retohub-api/page.tsx  # Retohub API report
 │   │   ├── retohub-withdraws/page.tsx # Retohub Withdraws report
 │   │   ├── retohub-vendor/page.tsx # Retohub Vendor report
+│   │   ├── memos/page.tsx          # Memos data source (manual adjustments CRUD)
 │   │   ├── reports/sales-breakdown/page.tsx # Sales Breakdown report (item-level)
 │   │   ├── reports/monthly-summary/page.tsx # Monthly Summary report
 │   │   ├── setup/page.tsx      # First-time DB setup / import
@@ -75,6 +76,7 @@ app/
 │   │   ├── api/project-mappings/ # Project Mappings CRUD API
 │   │   ├── api/partner-shares/ # Partner Shares CRUD API
 │   │   ├── api/vendor-exclude-partners/ # Vendor Exclude Partners CRUD API
+│   │   ├── api/memos/          # Memos CRUD API (manual adjustments)
 │   │   └── api/config/         # Config save/export/import/status endpoints
 │   ├── lib/
 │   │   ├── crypto.ts           # AES-256-GCM + PBKDF2 + machine key
@@ -93,7 +95,7 @@ app/
 │   │       ├── retohub-vendor.ts # Retohub Vendor queries
 │   │       ├── retohub-vendor-items.ts # Vendor → SalesBreakdownItem[] for Monthly Summary
 │   │       ├── retohub-api-items.ts # Sales Breakdown + Monthly Summary queries (item-level)
-│   │       ├── app.ts          # Memo queries
+│   │       ├── app.ts          # Memo CRUD + adjustment aggregation (raw SQL)
 │   │       └── unified.ts      # Summary aggregation (gmo-gateway primary)
 │   └── proxy.ts                # Next 16 proxy (replaces middleware)
 ├── prisma/schema/
@@ -384,3 +386,4 @@ See `app/package.json`. Key: next, react, @prisma/client, prisma, recharts, zod,
 - 2026-04-21: Date range picker — added a "Quick range…" dropdown with presets: Today, Yesterday, This week (Mon–Sun), Last week, This month, Last month, Last 2 months, This quarter, This year, Last year. Selecting a preset updates the date inputs and immediately calls `onRangeChange`. New helpers in `lib/date-utils.ts` compute each range in UTC+7 to match `getLastMonthRange`.
 - 2026-04-21: "Last 2 months" preset redefined to **previous month + current month** (full calendar ranges, ends at the last day of this month). E.g. on April 21 → Mar 1 to Apr 30. Earlier behavior returned the two months ending at the previous month (Feb 1 to Mar 31), which excluded current activity.
 - 2026-04-21: Replaced "Last 2 months" preset with **"Month before last"** — a single calendar month covering the month right before "Last month" (2 months back). E.g. on April 21 → Feb 1 to Feb 28. Helper renamed `getLast2MonthsRange` → `getMonthBeforeLastRange`.
+- 2026-04-22: **Memos data source** added (`/memos`) — manual ± adjustments that roll into Monthly Summary totals + reconciliation. Memo schema redesigned: `date`, `target` (one of `sale_gross` / `sale_payable` / `withdraw_payable` / `gateway_paid`), signed `amount`, `description`, optional `reference`. New migration `20260422_memo_adjustments`. New CRUD route `/api/memos`. New `lib/db/app.ts` exports raw-SQL helpers `fetchMemos` / `createMemo` / `updateMemo` / `deleteMemo` / `fetchMemoAdjustments`. The `/api/reports/monthly-summary` route returns `memoAdjustments` (per-month, per-target) + `memoTotals` (grand). The Monthly Summary page applies adjustments to: Sales table per-month + grand totals (Gross Received & Seller A/P, with a ✎ marker on adjusted month rows), Withdraws table Period Seller A/P column (per-month + total), A/P running balance, and both Reconciliation cards (an amber "Memo adjustments applied" badge appears next to the Reconciliation header when any target total is non-zero). Excel export mirrors the adjusted values and includes a new **Memos** tab listing every memo with a per-target TOTAL row. Sidebar nav gains "Memos" under Data Sources. Dropped the dead `memo` `SOURCE_COLORS` entry from `transactions/page.tsx` and removed the `fetchMemoTransactions` branch from `unified.ts` (memos are no longer surfaced as standalone transactions). **Note:** the migration must be applied locally via `npx prisma migrate deploy --schema=prisma/schema/app.prisma` before the new page works.

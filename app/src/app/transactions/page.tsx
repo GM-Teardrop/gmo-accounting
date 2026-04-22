@@ -45,7 +45,6 @@ const SOURCE_COLORS: Record<string, string> = {
   "gmo-gateway": "bg-blue-900/50 text-blue-300",
   "retohub-api": "bg-purple-900/50 text-purple-300",
   "retohub-vendor": "bg-cyan-900/50 text-cyan-300",
-  memo: "bg-gray-700/50 text-gray-300",
 };
 
 function formatAmount(n: number): string {

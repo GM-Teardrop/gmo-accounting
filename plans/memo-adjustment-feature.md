@@ -28,6 +28,6 @@ Tracking implementation of the plan in
 13. [x] Commit Phase 4.
 
 ### Phase 5 — Cleanup
-14. [ ] Drop dead `memo` SOURCE_COLORS entry from `transactions/page.tsx`.
-15. [ ] PROJECT.md changelog + structure update.
-16. [ ] Commit Phase 5.
+14. [x] Drop dead `memo` SOURCE_COLORS entry from `transactions/page.tsx`.
+15. [x] PROJECT.md changelog + structure update.
+16. [x] Commit Phase 5.
