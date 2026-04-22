@@ -14,9 +14,9 @@ Tracking implementation of the plan in
 5. [x] Commit Phase 1.
 
 ### Phase 2 — Memos data source page
-6. [ ] New page `/memos` (CRUD UI + filters + summary cards).
-7. [ ] Add `Memos` entry to nav under Data Sources.
-8. [ ] Commit Phase 2.
+6. [x] New page `/memos` (CRUD UI + filters + summary cards).
+7. [x] Add `Memos` entry to nav under Data Sources.
+8. [x] Commit Phase 2.
 
 ### Phase 3 — Monthly Summary integration
 9. [ ] API route folds `fetchMemoAdjustments` into the response (`memoAdjustments` per month, `memoTotals` grand).
