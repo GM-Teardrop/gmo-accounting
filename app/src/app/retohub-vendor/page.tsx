@@ -60,7 +60,7 @@ export default function RetohubVendorPage() {
   const [statusFilter, setStatusFilter] = useState<string[]>(["paid"]);
   const [vendorFilter, setVendorFilter] = useState<string[]>([]);
   const [availableVendors, setAvailableVendors] = useState<string[]>([]);
-  const [methodFilter, setMethodFilter] = useState<string[]>([]);
+  const [methodFilter, setMethodFilter] = useState<string[]>(["qr_code"]);
   const [availableMethods, setAvailableMethods] = useState<string[]>([]);
   const [limit] = useState(50);
 

@@ -73,7 +73,7 @@ export default function RetohubWithdrawsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string[]>([]);
+  const [statusFilter, setStatusFilter] = useState<string[]>(["success"]);
   const [limit] = useState(50);
 
   const defaultRange = useRef(getDefaultRange());
