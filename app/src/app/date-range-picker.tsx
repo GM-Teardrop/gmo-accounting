@@ -20,6 +20,7 @@ import {
 
 interface DateRangePickerProps {
   onRangeChange: (from: string, to: string, mode: TimeMode) => void;
+  initialMode?: TimeMode;
 }
 
 const PRESETS: { key: string; label: string; range: () => { from: string; to: string } }[] = [
@@ -35,11 +36,11 @@ const PRESETS: { key: string; label: string; range: () => { from: string; to: st
   { key: "last-year", label: "Last year", range: getLastYearRange },
 ];
 
-export function DateRangePicker({ onRangeChange }: DateRangePickerProps) {
+export function DateRangePicker({ onRangeChange, initialMode = "localbank" }: DateRangePickerProps) {
   const defaults = getThisMonthRange();
   const [from, setFrom] = useState(defaults.from);
   const [to, setTo] = useState(defaults.to);
-  const [timeMode, setTimeMode] = useState<TimeMode>("localbank");
+  const [timeMode, setTimeMode] = useState<TimeMode>(initialMode);
   const [presetKey, setPresetKey] = useState("");
 
   function apply() {

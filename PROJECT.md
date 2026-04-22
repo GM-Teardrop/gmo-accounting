@@ -77,6 +77,7 @@ app/
 │   │   ├── api/partner-shares/ # Partner Shares CRUD API
 │   │   ├── api/vendor-exclude-partners/ # Vendor Exclude Partners CRUD API
 │   │   ├── api/memos/          # Memos CRUD API (manual adjustments)
+│   │   ├── api/dashboard/      # Aggregator endpoint for the daily-monitor Dashboard
 │   │   └── api/config/         # Config save/export/import/status endpoints
 │   ├── lib/
 │   │   ├── crypto.ts           # AES-256-GCM + PBKDF2 + machine key
@@ -96,6 +97,7 @@ app/
 │   │       ├── retohub-vendor-items.ts # Vendor → SalesBreakdownItem[] for Monthly Summary
 │   │       ├── retohub-api-items.ts # Sales Breakdown + Monthly Summary queries (item-level)
 │   │       ├── app.ts          # Memo CRUD + adjustment aggregation (raw SQL)
+│   │       ├── dashboard.ts    # Daily-monitor aggregator (KPIs / daily series / mix / A/P / recents)
 │   │       └── unified.ts      # Summary aggregation (gmo-gateway primary)
 │   └── proxy.ts                # Next 16 proxy (replaces middleware)
 ├── prisma/schema/
@@ -392,3 +394,4 @@ See `app/package.json`. Key: next, react, @prisma/client, prisma, recharts, zod,
 - 2026-04-22: Default filters — Retohub Vendor's Method now defaults to `qr_code` (mirrors the Monthly Summary "no credit" intent — real-money rows only on first load); Retohub Withdraws's Status now defaults to `success` (matches the typical "what actually went out" view). Users can still toggle other values via the existing chips.
 - 2026-04-22: Fix `fetchVendorSalesItems` runtime error (`function lower(payment_method_enum) does not exist`) — `pt.payment_method` is a Postgres enum, so `LOWER()` needs an explicit text cast. Changed to `LOWER(pt.payment_method::text)` so the credit-exclusion filter works.
 - 2026-04-22: Default date range across every report → **"This month"** (was "Last month"). Single-point change in `app/src/app/date-range-picker.tsx`: both the inline `defaults` in the picker component and the exported `getDefaultRange()` now call `getThisMonthRange()` instead of `getLastMonthRange()`. Propagates to Dashboard, Payment Gateway, Retohub API, Retohub Withdraws, Retohub Vendor, Sales Breakdown, Monthly Summary, and Memos.
+- 2026-04-22: **Dashboard redesigned** as a daily-monitoring page (`/`). Six row-bands feeding off a new `GET /api/dashboard` aggregator + `lib/db/dashboard.ts` (which reuses every existing fetcher and wraps each in a `safe()` so a single source failing flips only that source's health dot). Rows: (1) 4 MTD KPI cards — Gross Received / Sales GMV / Withdraws Net / Platform Revenue — each with Δ vs the same elapsed-day window of the previous month; (2) Source health dots + reconciliation diffs (Sales vs Gateway, Withdraws A/P vs Sales A/P) + pending-withdraws stats (count, gross, oldest age) + failed/canceled rate (color-coded thresholds) + memo-adjustments badge with per-target breakdown; (3) A/P snapshot — Closing, Opening, MTD Seller Payable (−), MTD Withdraws + Fee (+); (4) Daily MTD trajectory — 4 Recharts spark lines; (5) MTD payment mix — 3 donuts (gateway / method / status); (6) Recent activity — last 10 payments / 5 withdraws / 5 memos. Refresh is manual via a button. `DateRangePicker` gained an `initialMode` prop (default `localbank`) so the Dashboard can default its time mode to `local` (UTC+7 calendar day) without affecting the other reports.
