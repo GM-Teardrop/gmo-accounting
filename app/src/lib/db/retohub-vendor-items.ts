@@ -28,6 +28,10 @@ export async function fetchVendorSalesItems(
       ? `DATE(pt.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok')`
       : `DATE((pt.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok') + INTERVAL '60 minutes')`;
 
+  // Exclude payment_method='credit' rows: those are paid from the partner's
+  // internal credit balance (no fresh money in), and were already counted when
+  // the credit was originally topped up. Including them would double-count the
+  // sale in the Monthly Summary.
   let sql = `
     SELECT pt.id, pt.amount, pt.status::text AS status,
            pt.partner_id, pt.product_id, pt.partner_tx_id,
@@ -40,6 +44,7 @@ export async function fetchVendorSalesItems(
       AND vt.id = (SELECT MIN(vt2.id) FROM vendor_transactions vt2 WHERE vt2.partner_transaction_id = pt.id)
     LEFT JOIN partners p ON p.id = pt.partner_id
     WHERE pt.status::text = 'COMPLETED'
+      AND COALESCE(LOWER(pt.payment_method), '') <> 'credit'
   `;
   const params: unknown[] = [];
   let paramIdx = 1;
