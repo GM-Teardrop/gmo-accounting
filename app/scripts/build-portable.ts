@@ -117,12 +117,15 @@ async function main() {
   // 9. The setup CLI uses `prompts` (+ kleur + sisteransi). Copy those into
   //    the bundle's node_modules since the Next.js trace doesn't include
   //    them (they're not used by the runtime).
-  step(9, TOTAL_STEPS, "copy prompts + deps");
+  step(9, TOTAL_STEPS, "copy prompts + deps + launcher");
   for (const dep of ["prompts", "kleur", "sisteransi"]) {
     const from = path.join(APP_DIR, "node_modules", dep);
     const to = path.join(OUT_DIR, "node_modules", dep);
     copyDir(from, to);
   }
+  // launcher.js sits next to server.js so its `require('./server.js')`-style
+  // path math is trivial.
+  copyFile(path.join(APP_DIR, "scripts", "launcher.js"), path.join(OUT_DIR, "launcher.js"));
 
   // 10. Windows .bat wrappers + README.
   step(10, TOTAL_STEPS, "write .bat wrappers + README");
@@ -148,16 +151,13 @@ async function main() {
 
   writeFile(path.join(OUT_DIR, "start.bat"), [
     "@echo off",
-    "REM Start the GMO Accounting dashboard on http://localhost:3000",
-    "REM and open it in the default browser. Closing this window stops the app.",
+    "REM Start the GMO Accounting dashboard. The launcher picks a free port",
+    "REM (preferring 3000), waits for the server to be ready, then opens the",
+    "REM dashboard in an Edge/Chrome app-mode window (no URL bar, no tabs).",
+    "REM Falls back to the default browser if neither is installed.",
+    "REM Closing this window stops the app.",
     "cd /d \"%~dp0\"",
-    "set PORT=3000",
-    "set HOSTNAME=127.0.0.1",
-    "echo Starting GMO Accounting on http://localhost:3000 ...",
-    "echo Closing this window stops the app.",
-    "REM Open the browser ~3s after node boots so we don't hit a refused connection.",
-    "start \"\" cmd /c \"timeout /t 3 /nobreak >nul && start \"\"\"\" http://localhost:3000\"",
-    "node server.js",
+    "node launcher.js",
     "",
   ].join("\r\n"));
 
