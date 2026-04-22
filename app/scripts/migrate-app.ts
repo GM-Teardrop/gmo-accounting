@@ -41,16 +41,35 @@ async function main() {
   for (const d of dirs) console.log(`  • ${d}`);
   console.log();
 
+  // Make sure the role owns a schema. On managed Postgres the `public`
+  // schema is often unreadable by app roles (no USAGE/CREATE), and the
+  // default search_path is `"$user", public` — so creating a schema named
+  // after the role gives unqualified CREATE TABLE / SELECT a writable home
+  // without any search_path tweaks. Idempotent.
+  const userRows: Array<{ current_user: string }> = await client.$queryRawUnsafe(`SELECT current_user`);
+  const role = userRows[0]?.current_user;
+  if (!role) throw new Error("Could not resolve current_user");
+  await client.$executeRawUnsafe(`CREATE SCHEMA IF NOT EXISTS "${role}"`);
+  console.log(`Schema "${role}" ready.\n`);
+
   for (const d of dirs) {
     const sqlPath = path.join(migrationsDir, d, "migration.sql");
     const sql = fs.readFileSync(sqlPath, "utf-8");
     process.stdout.write(`Applying ${d} … `);
-    // Split on semicolons at the end of a line so each statement runs separately.
+    // Split on semicolons at the end of a line so each statement runs
+    // separately. Then strip leading `--` comment lines from each chunk so a
+    // statement that starts with a `-- CreateTable` annotation still runs.
     // Good enough for our hand-authored migrations; not a general-purpose parser.
     const statements = sql
       .split(/;\s*\n/)
-      .map((s) => s.trim())
-      .filter((s) => s.length > 0 && !s.startsWith("--"));
+      .map((s) =>
+        s
+          .split("\n")
+          .filter((line) => !line.trim().startsWith("--"))
+          .join("\n")
+          .trim(),
+      )
+      .filter((s) => s.length > 0);
     try {
       for (const stmt of statements) {
         await client.$executeRawUnsafe(stmt);

@@ -20,6 +20,28 @@ Add `migrate:app` to `package.json` scripts so the user can run
 ## Steps
 1. [x] Add `app/scripts/migrate-app.ts`.
 2. [x] Add `migrate:app` script to `app/package.json`.
-3. [x] Ran `npm run migrate:app` — both migrations applied (project_mappings was already there but `IF NOT EXISTS` made the no-op safe; memos table is now created).
+3. [x] Ran `npm run migrate:app` — both migrations applied.
 4. [x] PROJECT.md note.
 5. [x] Commit.
+
+## Bug fixes after first run
+
+The first runner had two issues uncovered after the user reported the
+`relation "memos" does not exist` error returning:
+
+- **Comment-line filter swallowed every statement.** Each migration chunk
+  starts with a `-- CreateTable` annotation, so the
+  `filter(s => !s.startsWith("--"))` line dropped the lot. Fixed: strip
+  leading `--` lines from each chunk *before* checking emptiness, instead of
+  rejecting whole chunks.
+- **The role can't write to `public`.** Diagnostic: the `gmo_accounting`
+  role has neither USAGE nor CREATE on `public`, but the default
+  `search_path` is `"$user", public` and the role *can* create a schema
+  named after itself. Fixed: the runner now does
+  `CREATE SCHEMA IF NOT EXISTS "<current_user>"` before applying anything,
+  so unqualified DDL/DML lands in the role's own schema and the runtime
+  finds it via search_path automatically. Confirmed via diagnostic that the
+  `memos` table now exists in schema `gmo_accounting` and is reachable via
+  an unqualified `SELECT`.
+
+6. [x] Re-commit the runner fix.
