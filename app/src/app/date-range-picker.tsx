@@ -36,7 +36,7 @@ const PRESETS: { key: string; label: string; range: () => { from: string; to: st
 ];
 
 export function DateRangePicker({ onRangeChange }: DateRangePickerProps) {
-  const defaults = getLastMonthRange();
+  const defaults = getThisMonthRange();
   const [from, setFrom] = useState(defaults.from);
   const [to, setTo] = useState(defaults.to);
   const [timeMode, setTimeMode] = useState<TimeMode>("localbank");
@@ -119,8 +119,8 @@ export function DateRangePicker({ onRangeChange }: DateRangePickerProps) {
   );
 }
 
-/** Returns the default range for initial load (localbank mode, last month) */
+/** Returns the default range for initial load (localbank mode, this month) */
 export function getDefaultRange(): { from: string; to: string } {
   // localbank sends raw calendar dates
-  return getLastMonthRange();
+  return getThisMonthRange();
 }
