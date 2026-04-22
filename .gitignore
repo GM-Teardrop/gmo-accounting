@@ -11,3 +11,6 @@ linked-projects/retohub-vendor
 app/config/credentials.enc
 app/node_modules/
 gmo-accounting.config
+
+# Portable Windows build output (`npm run build:portable`)
+dist/

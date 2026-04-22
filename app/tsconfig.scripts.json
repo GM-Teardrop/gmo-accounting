@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "es2020",
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "strict": false,
+    "outDir": ".scripts-build",
+    "rootDir": ".",
+    "declaration": false,
+    "noEmitOnError": false,
+    "sourceMap": false
+  },
+  "include": [
+    "scripts/setup.ts",
+    "scripts/migrate-app.ts",
+    "src/lib/config.ts",
+    "src/lib/crypto.ts"
+  ]
+}
