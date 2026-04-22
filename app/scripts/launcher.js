@@ -1,9 +1,10 @@
 /**
  * Portable launcher — starts the Next.js standalone server on a free port,
- * waits for it to be ready, then opens an Edge/Chrome window in app-mode
- * (no URL bar, no tabs) so the dashboard feels like a desktop app.
+ * waits for it to be ready, then opens a Chrome (preferred) or Edge window
+ * in app-mode (no URL bar, no tabs) so the dashboard feels like a desktop
+ * app.
  *
- * Falls back to the default browser if neither Edge nor Chrome is installed.
+ * Falls back to the default browser if neither Chrome nor Edge is installed.
  *
  * Plain CommonJS so it runs on the target PC with just bundled Node.
  *
@@ -65,13 +66,14 @@ function waitForServer(port, timeoutMs) {
 
 function findAppBrowser() {
   const env = process.env;
+  // Prefer Chrome; fall back to Edge.
   const candidates = [
-    env["LOCALAPPDATA"] && path.join(env["LOCALAPPDATA"], "Microsoft", "Edge", "Application", "msedge.exe"),
-    env["ProgramFiles(x86)"] && path.join(env["ProgramFiles(x86)"], "Microsoft", "Edge", "Application", "msedge.exe"),
-    env["ProgramFiles"] && path.join(env["ProgramFiles"], "Microsoft", "Edge", "Application", "msedge.exe"),
     env["LOCALAPPDATA"] && path.join(env["LOCALAPPDATA"], "Google", "Chrome", "Application", "chrome.exe"),
     env["ProgramFiles(x86)"] && path.join(env["ProgramFiles(x86)"], "Google", "Chrome", "Application", "chrome.exe"),
     env["ProgramFiles"] && path.join(env["ProgramFiles"], "Google", "Chrome", "Application", "chrome.exe"),
+    env["LOCALAPPDATA"] && path.join(env["LOCALAPPDATA"], "Microsoft", "Edge", "Application", "msedge.exe"),
+    env["ProgramFiles(x86)"] && path.join(env["ProgramFiles(x86)"], "Microsoft", "Edge", "Application", "msedge.exe"),
+    env["ProgramFiles"] && path.join(env["ProgramFiles"], "Microsoft", "Edge", "Application", "msedge.exe"),
   ].filter(Boolean);
   for (const p of candidates) {
     try { if (fs.existsSync(p)) return p; } catch (_) { /* ignore */ }
@@ -91,7 +93,7 @@ function openAppWindow(url) {
     ).unref();
     return;
   }
-  console.log("Edge/Chrome not found — opening in default browser (will show URL bar).");
+  console.log("Chrome/Edge not found — opening in default browser (will show URL bar).");
   // Windows default-browser open via cmd start. Empty title token avoids
   // start treating the URL as a window title.
   spawnSync("cmd", ["/c", "start", "", url], { stdio: "ignore" });
