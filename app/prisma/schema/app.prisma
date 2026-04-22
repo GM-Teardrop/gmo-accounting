@@ -10,16 +10,21 @@ datasource db {
 
 model Memo {
   id          String   @id @default(uuid())
-  date        DateTime
+  date        DateTime @db.Date
+  // Reconciliation line this memo adjusts:
+  //   sale_gross       — Sales table Gross Received / Reconciliation #1 left
+  //   sale_payable     — Sales table Seller A/P / Reconciliation #2 right
+  //   withdraw_payable — Withdraws table Period Seller A/P / Reconciliation #2 left
+  //   gateway_paid     — Reconciliation #1 right (Payment Gateway paid)
+  target      String
+  // Signed: positive adds to the target, negative subtracts.
   amount      Decimal  @db.Decimal(12, 2)
-  type        String   // PAYMENT, WITHDRAWAL, ADJUSTMENT
-  category    String?
   description String
   reference   String?
-  attachment  String?
-  createdBy   String?  @map("created_by")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
+  @@index([date])
+  @@index([target])
   @@map("memos")
 }

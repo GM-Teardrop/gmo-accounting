@@ -1,7 +1,6 @@
 import { fetchGmoGatewayTransactions, fetchGmoGatewaySummary } from "./gmo-gateway";
 import { fetchRetohubApiTransactions } from "./retohub-api";
 import { fetchRetohubVendorTransactions } from "./retohub-vendor";
-import { fetchMemoTransactions } from "./app";
 import type {
   UnifiedTransaction,
   TransactionFilter,
@@ -43,9 +42,6 @@ export async function fetchAllTransactions(
   }
   if (!sources || sources.includes("retohub-vendor")) {
     fetchers.push(safeFetch("retohub-vendor", () => fetchRetohubVendorTransactions(filter)));
-  }
-  if (!sources || sources.includes("memo")) {
-    fetchers.push(safeFetch("memo", () => fetchMemoTransactions(filter)));
   }
 
   const results = await Promise.all(fetchers);
