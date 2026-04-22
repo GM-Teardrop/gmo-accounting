@@ -44,7 +44,7 @@ export async function fetchVendorSalesItems(
       AND vt.id = (SELECT MIN(vt2.id) FROM vendor_transactions vt2 WHERE vt2.partner_transaction_id = pt.id)
     LEFT JOIN partners p ON p.id = pt.partner_id
     WHERE pt.status::text = 'COMPLETED'
-      AND COALESCE(LOWER(pt.payment_method), '') <> 'credit'
+      AND COALESCE(LOWER(pt.payment_method::text), '') <> 'credit'
   `;
   const params: unknown[] = [];
   let paramIdx = 1;
