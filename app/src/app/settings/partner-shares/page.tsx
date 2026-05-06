@@ -8,6 +8,7 @@ interface Share {
   id: string;
   projectName: string;
   itemType?: string;
+  startDate?: string;
   sharePercent: number;
 }
 
@@ -21,6 +22,7 @@ export default function PartnerSharesPage() {
 
   const [projectName, setProjectName] = useState("");
   const [itemType, setItemType] = useState("");
+  const [startDate, setStartDate] = useState("");
   const [sharePercent, setSharePercent] = useState("0");
 
   const fetchShares = useCallback(() => {
@@ -53,6 +55,7 @@ export default function PartnerSharesPage() {
         body: JSON.stringify({
           projectName: projectName.trim(),
           itemType: itemType.trim(),
+          startDate: startDate.trim(),
           sharePercent: pct,
         }),
       });
@@ -63,6 +66,7 @@ export default function PartnerSharesPage() {
       }
       setProjectName("");
       setItemType("");
+      setStartDate("");
       setSharePercent("0");
       fetchShares();
     } catch (e: unknown) {
@@ -72,15 +76,18 @@ export default function PartnerSharesPage() {
     }
   }
 
-  async function handleUpdate(s: Share, pct: number) {
+  async function handleUpdate(s: Share, patch: { sharePercent?: number; startDate?: string }) {
+    const pct = patch.sharePercent ?? s.sharePercent;
     if (!Number.isFinite(pct) || pct < 0 || pct > 100) return;
     try {
       const res = await fetch("/api/partner-shares", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          id: s.id,
           projectName: s.projectName,
           itemType: s.itemType ?? "",
+          startDate: patch.startDate !== undefined ? patch.startDate : s.startDate ?? "",
           sharePercent: pct,
         }),
       });
@@ -118,8 +125,11 @@ export default function PartnerSharesPage() {
         <code className="text-gray-400">rav</code>,{" "}
         <code className="text-gray-400">official</code>). Leave Item Type empty to make
         the entry a wildcard — it applies to any type under the project that doesn&apos;t have
-        its own explicit entry. Partner share is deducted from commission when computing
-        Platform Revenue in the Monthly Summary report. Projects without an entry default to 0%.
+        its own explicit entry. Set a Start Date to have the rate take effect from that
+        day forward; add another row with the same Project + Item Type and a later Start
+        Date to switch rates. Empty Start Date = effective from forever. Partner share is
+        deducted from commission when computing Platform Revenue in the Monthly Summary
+        report. Projects without an entry default to 0%.
       </p>
 
       {error && (
@@ -153,6 +163,15 @@ export default function PartnerSharesPage() {
             />
           </div>
           <div>
+            <label className="block text-xs text-gray-500 mb-1">Start Date (optional)</label>
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className="bg-gray-800 border border-gray-700 rounded px-3 py-1.5 text-sm text-gray-200 w-44"
+            />
+          </div>
+          <div>
             <label className="block text-xs text-gray-500 mb-1">Partner Share %</label>
             <input
               type="number"
@@ -182,6 +201,7 @@ export default function PartnerSharesPage() {
             <tr className="border-b border-gray-800 text-gray-400 text-left">
               <th className="px-4 py-3 font-medium">Project</th>
               <th className="px-4 py-3 font-medium w-48">Item Type</th>
+              <th className="px-4 py-3 font-medium w-44">Start Date</th>
               <th className="px-4 py-3 font-medium w-40">Partner Share %</th>
               <th className="px-4 py-3 font-medium w-16"></th>
             </tr>
@@ -190,7 +210,7 @@ export default function PartnerSharesPage() {
             {loading ? (
               Array.from({ length: 2 }).map((_, i) => (
                 <tr key={i} className="border-b border-gray-800/50">
-                  {Array.from({ length: 4 }).map((_, j) => (
+                  {Array.from({ length: 5 }).map((_, j) => (
                     <td key={j} className="px-4 py-3">
                       <div className="h-4 bg-gray-800 rounded animate-pulse" />
                     </td>
@@ -199,12 +219,20 @@ export default function PartnerSharesPage() {
               ))
             ) : shares.length === 0 ? (
               <tr>
-                <td colSpan={4} className="px-4 py-8 text-center text-gray-500">
+                <td colSpan={5} className="px-4 py-8 text-center text-gray-500">
                   No partner shares configured. Default: 0% for all projects.
                 </td>
               </tr>
             ) : (
-              shares.map((s) => (
+              [...shares]
+                .sort((a, b) => {
+                  const p = a.projectName.localeCompare(b.projectName);
+                  if (p !== 0) return p;
+                  const t = (a.itemType ?? "").localeCompare(b.itemType ?? "");
+                  if (t !== 0) return t;
+                  return (a.startDate ?? "").localeCompare(b.startDate ?? "");
+                })
+                .map((s) => (
                 <tr key={s.id} className="border-b border-gray-800/50 hover:bg-gray-800/30">
                   <td className="px-4 py-3 text-gray-200 font-medium">{s.projectName}</td>
                   <td className="px-4 py-3 text-gray-300 text-xs">
@@ -216,6 +244,17 @@ export default function PartnerSharesPage() {
                   </td>
                   <td className="px-4 py-3">
                     <input
+                      type="date"
+                      defaultValue={s.startDate ?? ""}
+                      onBlur={(e) => {
+                        const v = e.target.value;
+                        if (v !== (s.startDate ?? "")) handleUpdate(s, { startDate: v });
+                      }}
+                      className="bg-gray-800 border border-gray-700 rounded px-2 py-1 text-sm text-gray-200 w-40"
+                    />
+                  </td>
+                  <td className="px-4 py-3">
+                    <input
                       type="number"
                       min={0}
                       max={100}
@@ -223,7 +262,7 @@ export default function PartnerSharesPage() {
                       defaultValue={s.sharePercent}
                       onBlur={(e) => {
                         const v = Number(e.target.value);
-                        if (v !== s.sharePercent) handleUpdate(s, v);
+                        if (v !== s.sharePercent) handleUpdate(s, { sharePercent: v });
                       }}
                       className="bg-gray-800 border border-gray-700 rounded px-2 py-1 text-sm text-gray-200 w-20"
                     />

@@ -220,7 +220,7 @@ async function computeKpisAndDaily(opts: ComputeOpts): Promise<{
 
     // Per-item commission − partnerShare(per project,type) goes into platform rev;
     // payment fee added once per payment.
-    const sharePct = getPartnerSharePercent(partnerShares, it.project, it.type);
+    const sharePct = getPartnerSharePercent(partnerShares, it.project, it.type, it.reportingDate);
     const itemRev = it.commission - (it.commission * sharePct) / 100;
     totals.platformRevenue += itemRev;
     if (dayPoint) dayPoint.platformRevenue += itemRev;

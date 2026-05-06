@@ -1,5 +1,5 @@
 import { getRetohubApiClient } from "./clients";
-import { getPartnerSharePercent } from "../partner-shares";
+import { getPartnerSharePercent, type PartnerSharesMap } from "../partner-shares";
 import type { TimeMode } from "../types";
 import fs from "fs";
 import path from "path";
@@ -391,9 +391,9 @@ function aggregateGroup<T>(
 
 export function computeMonthlySummary(
   items: SalesBreakdownItem[],
-  partnerShares?: Map<string, number>,
+  partnerShares?: PartnerSharesMap,
 ): MonthlySummaryRow[] {
-  const shareMap = partnerShares ?? new Map<string, number>();
+  const shareMap: PartnerSharesMap = partnerShares ?? new Map();
   // Group by month, tracking payment fees (deduplicated per payment_id)
   const monthMap = new Map<string, { items: SalesBreakdownItem[]; seenPaymentIds: Set<number>; paymentFees: number }>();
 
@@ -446,10 +446,18 @@ export function computeMonthlySummary(
         let cGmv = 0, cComm = 0, cSP = 0, cCount = 0, cPartnerShare = 0;
 
         for (const [type, typeItems] of typeMap2) {
-          let tGmv = 0, tComm = 0, tSP = 0;
-          for (const i of typeItems) { tGmv += i.gmv; tComm += i.commission; tSP += i.sellerPayout; }
-          const tPct = getPartnerSharePercent(shareMap, project, type);
-          const tPartnerShare = round2((tComm * tPct) / 100);
+          let tGmv = 0, tComm = 0, tSP = 0, tPartnerShareRaw = 0;
+          for (const i of typeItems) {
+            tGmv += i.gmv;
+            tComm += i.commission;
+            tSP += i.sellerPayout;
+            const itemPct = getPartnerSharePercent(shareMap, project, type, i.reportingDate);
+            tPartnerShareRaw += (i.commission * itemPct) / 100;
+          }
+          const tPartnerShare = round2(tPartnerShareRaw);
+          // Blended effective rate at the type level (mid-month rate changes
+          // produce a non-integer blended %).
+          const tPct = tComm > 0 ? Math.round((tPartnerShare / tComm) * 10000) / 100 : 0;
           types.push({
             type,
             gmv: round2(tGmv),

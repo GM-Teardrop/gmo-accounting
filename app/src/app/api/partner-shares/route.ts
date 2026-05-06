@@ -23,6 +23,8 @@ export async function POST(request: NextRequest) {
     const projectName = typeof body.projectName === "string" ? body.projectName.trim() : "";
     const itemTypeRaw = typeof body.itemType === "string" ? body.itemType.trim() : "";
     const itemType = itemTypeRaw || undefined;
+    const startDateRaw = typeof body.startDate === "string" ? body.startDate.trim() : "";
+    const startDate = startDateRaw || undefined;
     const sharePercent = Number(body.sharePercent);
     if (!projectName) {
       return NextResponse.json({ error: "projectName is required" }, { status: 400 });
@@ -30,18 +32,30 @@ export async function POST(request: NextRequest) {
     if (!Number.isFinite(sharePercent) || sharePercent < 0 || sharePercent > 100) {
       return NextResponse.json({ error: "sharePercent must be 0–100" }, { status: 400 });
     }
+    if (startDate && !/^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
+      return NextResponse.json({ error: "startDate must be YYYY-MM-DD" }, { status: 400 });
+    }
     const entries = readPartnerShares();
-    const existing = entries.find(
-      (e) => e.projectName === projectName && (e.itemType ?? "") === (itemType ?? ""),
-    );
+    const idFromBody = typeof body.id === "string" && body.id ? body.id : null;
+    const existing = idFromBody
+      ? entries.find((e) => e.id === idFromBody)
+      : entries.find(
+          (e) =>
+            e.projectName === projectName &&
+            (e.itemType ?? "") === (itemType ?? "") &&
+            (e.startDate ?? "") === (startDate ?? ""),
+        );
     if (existing) {
-      existing.sharePercent = sharePercent;
+      existing.projectName = projectName;
       existing.itemType = itemType;
+      existing.startDate = startDate;
+      existing.sharePercent = sharePercent;
     } else {
       entries.push({
         id: crypto.randomUUID(),
         projectName,
         itemType,
+        startDate,
         sharePercent,
       } as PartnerShareEntry);
     }

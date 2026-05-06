@@ -9,6 +9,11 @@ export interface PartnerShareEntry {
   // Optional: when omitted/empty, this entry is the wildcard for the project
   // (applies to any item type that doesn't have an explicit entry).
   itemType?: string;
+  // Optional: YYYY-MM-DD. The rate becomes effective on this date. Missing or
+  // empty means "effective from forever". Multiple entries with the same
+  // (project, itemType) but different startDates form a timeline; the latest
+  // startDate ≤ item date wins.
+  startDate?: string;
   sharePercent: number; // 0-100
 }
 
@@ -49,23 +54,56 @@ export function writePartnerShares(entries: PartnerShareEntry[]): void {
 // is referenced by the API route and the project-mappings flow.
 export function clearPartnerSharesCache(): void {}
 
-export function loadPartnerSharesMap(): Map<string, number> {
+// One slot in the date-ordered timeline for a given (project|itemType) bucket.
+interface ShareSlot {
+  startDate: string; // "" means -∞ (always-effective baseline)
+  sharePercent: number;
+}
+
+export type PartnerSharesMap = Map<string, ShareSlot[]>;
+
+export function loadPartnerSharesMap(): PartnerSharesMap {
   const entries = readPartnerShares();
-  const map = new Map<string, number>();
+  const map: PartnerSharesMap = new Map();
   for (const e of entries) {
-    map.set(shareKey(e.projectName, e.itemType), Number(e.sharePercent) || 0);
+    const key = shareKey(e.projectName, e.itemType);
+    const slots = map.get(key) ?? [];
+    slots.push({
+      startDate: e.startDate ?? "",
+      sharePercent: Number(e.sharePercent) || 0,
+    });
+    map.set(key, slots);
+  }
+  // Sort each timeline ascending so picking is "last slot with startDate ≤ D".
+  for (const slots of map.values()) {
+    slots.sort((a, b) => a.startDate.localeCompare(b.startDate));
   }
   return map;
 }
 
+function pickSlot(slots: ShareSlot[] | undefined, itemDate: string): number | undefined {
+  if (!slots || slots.length === 0) return undefined;
+  let chosen: ShareSlot | undefined;
+  for (const s of slots) {
+    if (s.startDate === "" || (itemDate && s.startDate <= itemDate)) {
+      chosen = s;
+    } else {
+      break;
+    }
+  }
+  return chosen?.sharePercent;
+}
+
 export function getPartnerSharePercent(
-  map: Map<string, number>,
+  map: PartnerSharesMap,
   projectName: string,
   itemType?: string | null,
+  itemDate?: string | null,
 ): number {
+  const date = itemDate ?? "";
   if (itemType) {
-    const exact = map.get(shareKey(projectName, itemType));
+    const exact = pickSlot(map.get(shareKey(projectName, itemType)), date);
     if (exact !== undefined) return exact;
   }
-  return map.get(shareKey(projectName, "")) ?? 0;
+  return pickSlot(map.get(shareKey(projectName, "")), date) ?? 0;
 }
