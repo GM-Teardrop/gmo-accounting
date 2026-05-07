@@ -258,6 +258,19 @@ export default function MonthlySummaryPage() {
   const periodClosingBalance =
     openingBalance - totalSalesPayout + withdrawTotals.net + withdrawTotals.fee;
 
+  // I Love Burger partner-share total across the visible period — used by the
+  // Summary section's "GMO > GML project ILB" line. Project name match is
+  // exact against the Settings entry.
+  const ILB_PROJECT = "I Love Burger";
+  const ilbPartnerShareTotal = data.reduce(
+    (sum, row) =>
+      sum +
+      row.projects
+        .filter((p) => p.project === ILB_PROJECT)
+        .reduce((s, p) => s + p.partnerShare, 0),
+    0,
+  );
+
   // Memo-adjusted totals used by Sales table, Reconciliation panel, and Export.
   const adjustedGrossReceived = totals.grossReceived + memoTotals.sale_gross;
   const adjustedSellerPayout = totals.sellerPayout + memoTotals.sale_payable;
@@ -475,6 +488,35 @@ export default function MonthlySummaryPage() {
           {error}
         </div>
       )}
+
+      {/* Summary */}
+      <h2 className="text-lg font-semibold text-gray-200 mb-3">Summary</h2>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        <div className="bg-gray-900 border border-gray-800 rounded-lg p-4">
+          <div className="text-xs text-gray-400 mb-1">เงินเข้า GMO ทั้งหมด</div>
+          <div className="text-2xl font-semibold text-gray-100">
+            {formatAmount(adjustedGrossReceived)}
+          </div>
+        </div>
+        <div className="bg-gray-900 border border-gray-800 rounded-lg p-4">
+          <div className="text-xs text-gray-400 mb-1">รายได้ตาม Project GMO</div>
+          <div className="text-2xl font-semibold text-gray-100">
+            {formatAmount(totals.gmv)}
+          </div>
+        </div>
+        <div className="bg-gray-900 border border-gray-800 rounded-lg p-4">
+          <div className="text-xs text-gray-400 mb-1">ค่า payment fee GMO</div>
+          <div className="text-2xl font-semibold text-gray-100">
+            {formatAmount(totals.paymentFees)}
+          </div>
+        </div>
+        <div className="bg-gray-900 border border-gray-800 rounded-lg p-4">
+          <div className="text-xs text-gray-400 mb-1">GMO &gt; GML project ILB</div>
+          <div className="text-2xl font-semibold text-gray-100">
+            {formatAmount(ilbPartnerShareTotal)}
+          </div>
+        </div>
+      </div>
 
       {/* Reconciliation */}
       {(() => {

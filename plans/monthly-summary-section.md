@@ -1,0 +1,27 @@
+# Plan — Monthly Summary: add "Summary" section
+
+## Goal
+
+Add a new **Summary** section to the Monthly Summary report (in addition to,
+not replacing, the existing Reconciliation panel). Renders four labeled
+amounts for the filtered period:
+
+1. **เงินเข้า GMO ทั้งหมด** — Σ `grossReceived` over visible months (memo-
+   adjusted, same as the Reconciliation card uses → `adjustedGrossReceived`).
+2. **รายได้ตาม Project GMO** — Σ `gmv`.
+3. **ค่า payment fee GMO** — Σ `paymentFees`.
+4. **GMO > GML project ILB** — Σ `partnerShare` over projects where
+   `project === "I Love Burger"`.
+
+## Placement
+
+Above the Reconciliation panel, with the same layout pattern (card grid).
+Two-line cards: label on top, amount below.
+
+## Steps
+
+1. Plan file — done.
+2. Compute the ILB partner-share total from `data → projects` filtered by
+   project name `"I Love Burger"` (matches the Settings entry). — done.
+3. Render the four cards above the Reconciliation block. — done.
+4. Update PROJECT.md changelog + commit.
