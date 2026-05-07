@@ -373,15 +373,13 @@ export default function MonthlySummaryPage() {
 
     const sheets: ExcelSheet[] = [];
 
-    // 0) Summary — same shape as the on-screen Summary table. Styling matches
-    //    the rest of the workbook: sub-group totals + the headline rows use
-    //    `highlightRows` (bold + light-yellow fill, same as TOTAL rows on
-    //    Withdraws/Sales). Color accent is applied **only to the amount cell**
-    //    (col 1) via `cellFontColors`, mirroring the on-screen UI where the
-    //    label stays default-colored and only the number is amber/emerald.
+    // 0) Summary — same shape as the on-screen Summary table. Styling mirrors
+    //    Withdraws/Sales: bold rows for sub-group headers + headline + GMO A/P
+    //    + net income, with the amber/emerald accent applied **only to the
+    //    amount cell** (col 1) via `cellFontColors`. No fill — labels stay
+    //    default-colored, just like the on-screen UI.
     {
       const sumRows: ExcelSheet["rows"] = [["Label", "Amount"]];
-      const highlightRowIdxs: number[] = [];
       const boldRowIdxs: number[] = [];
       const cellFontColors: Record<number, Record<number, string>> = {};
       const borderBottomRowIdxs: number[] = [];
@@ -396,18 +394,16 @@ export default function MonthlySummaryPage() {
         const rowIdx = sumRows.length;
         sumRows.push([label, amount]);
         if (it.kind === "header") {
-          highlightRowIdxs.push(rowIdx);
+          boldRowIdxs.push(rowIdx);
           setAmountColor(rowIdx, AMBER_ARGB);
         } else if (it.bold) {
+          boldRowIdxs.push(rowIdx);
           if (it.amountColor === "text-amber-300") {
-            boldRowIdxs.push(rowIdx);
             setAmountColor(rowIdx, AMBER_ARGB);
           } else if (it.amountColor === "text-emerald-400") {
-            boldRowIdxs.push(rowIdx);
             setAmountColor(rowIdx, EMERALD_ARGB);
           } else {
-            // Headline row (row 1) and GMO net income — TOTAL-style highlight.
-            highlightRowIdxs.push(rowIdx);
+            // Headline row (row 1) and GMO net income.
             setAmountColor(rowIdx, EMERALD_ARGB);
           }
         }
@@ -420,7 +416,6 @@ export default function MonthlySummaryPage() {
         columnWidths: [56, 20],
         rows: sumRows,
         boldRows: boldRowIdxs,
-        highlightRows: highlightRowIdxs,
         cellFontColors,
         borderBottomRows: borderBottomRowIdxs,
         doubleBorderBottomRows: doubleBorderBottomRowIdxs,

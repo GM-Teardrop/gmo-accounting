@@ -90,3 +90,7 @@ when the type is `withdraw_gross`. Add nav link under Settings.
    Added `cellFontColors: Record<rowIdx, Record<colIdx, argb>>` to the
    Excel helper; the Summary export now drives accents through it instead
    of `fontColorRows` (whole-row). — done.
+12. Drop the yellow background fill from sub-group headers + headline +
+   net-income rows in the Summary export (no `highlightRows`). Bold
+   stays; amber/emerald font color stays on the amount cell only — same
+   visual contract as Withdraws/Sales `columnStyles` accents. — done.
