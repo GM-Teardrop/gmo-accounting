@@ -38,4 +38,5 @@ Two-line cards: label on top, amount below.
 15. Indent the amount column to the left for any indented row (`pr-10` on the amount cell). — done.
 16. Show a sub-group total amount (orange) on each sub-header row — "GMO > GML" = ilbPartnerShareTotal + withdrawTotals.gross; "GMO > ZenAll" = catsPartnerShareTotal. — done.
 17. Cap the Summary table width with `max-w-3xl`. — done.
-18. Update PROJECT.md changelog + commit.
+18. Add two final rows: "GMO A/P" = `adjustedSellerPayout − withdrawTotals.gross`; "GMO net income" = row 1 − (gmlTotal + zenAllTotal) − GMO A/P. Net income styled bold + double underline + green like row 1. — done.
+19. Update PROJECT.md changelog + commit.

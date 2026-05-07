@@ -509,6 +509,8 @@ export default function MonthlySummaryPage() {
                 | { kind: "header"; label: string; amount?: number };
               const gmlTotal = ilbPartnerShareTotal + withdrawTotals.gross;
               const zenAllTotal = catsPartnerShareTotal;
+              const gmoAP = adjustedSellerPayout - withdrawTotals.gross;
+              const gmoNetIncome = adjustedGrossReceived - (gmlTotal + zenAllTotal) - gmoAP;
               const items: SumRow[] = [
                 { kind: "row", label: "เงินเข้า GMO ทั้งหมด", amount: adjustedGrossReceived, bold: true, doubleUnderline: true },
                 { kind: "row", label: "รายได้ตาม Project GMO", amount: totals.gmv, indent: true },
@@ -517,7 +519,9 @@ export default function MonthlySummaryPage() {
                 { kind: "row", label: "> GML: I Love Burger (Partner Share)", amount: ilbPartnerShareTotal, indent: true },
                 { kind: "row", label: "> GML: widthdraw request", amount: withdrawTotals.gross, indent: true },
                 { kind: "header", label: "GMO > ZenAll", amount: zenAllTotal },
-                { kind: "row", label: ">ZenAll: CATS & SOUP (Partner Share)", amount: catsPartnerShareTotal, indent: true },
+                { kind: "row", label: ">ZenAll: CATS & SOUP (Partner Share)", amount: catsPartnerShareTotal, indent: true, solidUnderline: true },
+                { kind: "row", label: "GMO A/P", amount: gmoAP },
+                { kind: "row", label: "GMO net income", amount: gmoNetIncome, bold: true, doubleUnderline: true },
               ];
               return items.map((it, i, arr) => {
                 const isLast = i === arr.length - 1;
