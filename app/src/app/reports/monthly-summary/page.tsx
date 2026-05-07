@@ -520,7 +520,7 @@ export default function MonthlySummaryPage() {
                 { kind: "row", label: "> GML: widthdraw request", amount: withdrawTotals.gross, indent: true },
                 { kind: "header", label: "GMO > ZenAll", amount: zenAllTotal },
                 { kind: "row", label: ">ZenAll: CATS & SOUP (Partner Share)", amount: catsPartnerShareTotal, indent: true, solidUnderline: true },
-                { kind: "row", label: "GMO A/P", amount: gmoAP, amountColor: gmoAP > 0 ? "text-orange-400" : "text-emerald-400" },
+                { kind: "row", label: "GMO A/P", amount: gmoAP, bold: true, amountColor: gmoAP > 0 ? "text-orange-400" : "text-emerald-400" },
                 { kind: "row", label: "GMO net income", amount: gmoNetIncome, bold: true, doubleUnderline: true },
               ];
               return items.map((it, i, arr) => {
@@ -528,11 +528,11 @@ export default function MonthlySummaryPage() {
                 const next = arr[i + 1];
                 if (it.kind === "header") {
                   return (
-                    <tr key={`h-${i}`} className="bg-gray-800/40">
-                      <td className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+                    <tr key={`h-${i}`} className="bg-gray-800/40 font-bold">
+                      <td className="px-4 py-2 text-xs uppercase tracking-wide text-gray-400">
                         {it.label}
                       </td>
-                      <td className="pl-4 pr-4 py-2 text-right tabular-nums text-orange-400 font-semibold">
+                      <td className="pl-4 pr-4 py-2 text-right tabular-nums text-orange-400">
                         {it.amount !== undefined ? formatAmount(it.amount) : ""}
                       </td>
                     </tr>

@@ -40,4 +40,5 @@ Two-line cards: label on top, amount below.
 17. Cap the Summary table width with `max-w-3xl`. — done.
 18. Add two final rows: "GMO A/P" = `adjustedSellerPayout − withdrawTotals.gross`; "GMO net income" = row 1 − (gmlTotal + zenAllTotal) − GMO A/P. Net income styled bold + double underline + green like row 1. — done.
 19. Color GMO A/P amount orange when positive, green when zero/negative (via new `amountColor` field). — done.
-20. Update PROJECT.md changelog + commit.
+20. Bold the sub-group header rows (GMO > GML, GMO > ZenAll) and the GMO A/P row. — done.
+21. Update PROJECT.md changelog + commit.
