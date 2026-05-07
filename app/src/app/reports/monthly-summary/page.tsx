@@ -499,17 +499,25 @@ export default function MonthlySummaryPage() {
               { label: "รายได้ตาม Project GMO", amount: totals.gmv },
               { label: "ค่า payment fee GMO", amount: totals.paymentFees },
               { label: "GMO > GML project ILB", amount: ilbPartnerShareTotal },
-            ].map((r, i, arr) => (
-              <tr
-                key={r.label}
-                className={i < arr.length - 1 ? "border-b border-gray-800/50" : ""}
-              >
-                <td className="px-4 py-3 text-gray-300">{r.label}</td>
-                <td className="px-4 py-3 text-right text-gray-100 font-medium tabular-nums">
-                  {formatAmount(r.amount)}
-                </td>
-              </tr>
-            ))}
+            ].map((r, i, arr) => {
+              const isFirst = i === 0;
+              const isLast = i === arr.length - 1;
+              const rowClass = isFirst
+                ? "font-bold border-b-4 border-double border-gray-600"
+                : !isLast
+                ? "border-b border-gray-800/50"
+                : "";
+              const labelClass = isFirst ? "text-gray-100" : "text-gray-300";
+              const amountClass = isFirst ? "text-gray-100" : "text-gray-100 font-medium";
+              return (
+                <tr key={r.label} className={rowClass}>
+                  <td className={`px-4 py-3 ${labelClass}`}>{r.label}</td>
+                  <td className={`px-4 py-3 text-right tabular-nums ${amountClass}`}>
+                    {formatAmount(r.amount)}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

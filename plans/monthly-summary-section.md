@@ -25,4 +25,5 @@ Two-line cards: label on top, amount below.
    project name `"I Love Burger"` (matches the Settings entry). — done.
 3. Render the four cards above the Reconciliation block. — done.
 4. Convert the four cards into a single 4-row table (Label | Amount). — done.
-5. Update PROJECT.md changelog + commit.
+5. Make the first row bold with a double underline. — done.
+6. Update PROJECT.md changelog + commit.
