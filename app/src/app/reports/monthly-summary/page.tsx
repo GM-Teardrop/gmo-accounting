@@ -506,15 +506,17 @@ export default function MonthlySummaryPage() {
             {(() => {
               type SumRow =
                 | { kind: "row"; label: string; amount: number; bold?: boolean; doubleUnderline?: boolean; solidUnderline?: boolean; indent?: boolean }
-                | { kind: "header"; label: string };
+                | { kind: "header"; label: string; amount?: number };
+              const gmlTotal = ilbPartnerShareTotal + withdrawTotals.gross;
+              const zenAllTotal = catsPartnerShareTotal;
               const items: SumRow[] = [
                 { kind: "row", label: "เงินเข้า GMO ทั้งหมด", amount: adjustedGrossReceived, bold: true, doubleUnderline: true },
                 { kind: "row", label: "รายได้ตาม Project GMO", amount: totals.gmv, indent: true },
                 { kind: "row", label: "ค่า payment fee GMO", amount: totals.paymentFees, indent: true, solidUnderline: true },
-                { kind: "header", label: "GMO > GML" },
+                { kind: "header", label: "GMO > GML", amount: gmlTotal },
                 { kind: "row", label: "> GML: I Love Burger (Partner Share)", amount: ilbPartnerShareTotal, indent: true },
                 { kind: "row", label: "> GML: widthdraw request", amount: withdrawTotals.gross, indent: true },
-                { kind: "header", label: "GMO > ZenAll" },
+                { kind: "header", label: "GMO > ZenAll", amount: zenAllTotal },
                 { kind: "row", label: ">ZenAll: CATS & SOUP (Partner Share)", amount: catsPartnerShareTotal, indent: true },
               ];
               return items.map((it, i, arr) => {
@@ -523,11 +525,11 @@ export default function MonthlySummaryPage() {
                 if (it.kind === "header") {
                   return (
                     <tr key={`h-${i}`} className="bg-gray-800/40">
-                      <td
-                        colSpan={2}
-                        className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-gray-400"
-                      >
+                      <td className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
                         {it.label}
+                      </td>
+                      <td className="pl-4 pr-4 py-2 text-right tabular-nums text-orange-400 font-semibold">
+                        {it.amount !== undefined ? formatAmount(it.amount) : ""}
                       </td>
                     </tr>
                   );
