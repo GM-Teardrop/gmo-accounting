@@ -28,4 +28,5 @@ Two-line cards: label on top, amount below.
 5. Make the first row bold with a double underline. — done.
 6. Add a solid single underline under the 3rd row (separates "payment fee" from "ILB partner share"). — done.
 7. Rename the 4th row label "GMO > GML project ILB" → "> GML: I Love Burger (Partner Share)". — done.
-8. Update PROJECT.md changelog + commit.
+8. Add row 5 "> GML: widthdraw request" — Σ period withdraw gross (`withdrawTotals.gross`). — done.
+9. Update PROJECT.md changelog + commit.
