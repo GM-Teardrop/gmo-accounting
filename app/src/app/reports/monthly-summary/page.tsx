@@ -491,31 +491,27 @@ export default function MonthlySummaryPage() {
 
       {/* Summary */}
       <h2 className="text-lg font-semibold text-gray-200 mb-3">Summary</h2>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        <div className="bg-gray-900 border border-gray-800 rounded-lg p-4">
-          <div className="text-xs text-gray-400 mb-1">เงินเข้า GMO ทั้งหมด</div>
-          <div className="text-2xl font-semibold text-gray-100">
-            {formatAmount(adjustedGrossReceived)}
-          </div>
-        </div>
-        <div className="bg-gray-900 border border-gray-800 rounded-lg p-4">
-          <div className="text-xs text-gray-400 mb-1">รายได้ตาม Project GMO</div>
-          <div className="text-2xl font-semibold text-gray-100">
-            {formatAmount(totals.gmv)}
-          </div>
-        </div>
-        <div className="bg-gray-900 border border-gray-800 rounded-lg p-4">
-          <div className="text-xs text-gray-400 mb-1">ค่า payment fee GMO</div>
-          <div className="text-2xl font-semibold text-gray-100">
-            {formatAmount(totals.paymentFees)}
-          </div>
-        </div>
-        <div className="bg-gray-900 border border-gray-800 rounded-lg p-4">
-          <div className="text-xs text-gray-400 mb-1">GMO &gt; GML project ILB</div>
-          <div className="text-2xl font-semibold text-gray-100">
-            {formatAmount(ilbPartnerShareTotal)}
-          </div>
-        </div>
+      <div className="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden mb-8">
+        <table className="w-full text-sm">
+          <tbody>
+            {[
+              { label: "เงินเข้า GMO ทั้งหมด", amount: adjustedGrossReceived },
+              { label: "รายได้ตาม Project GMO", amount: totals.gmv },
+              { label: "ค่า payment fee GMO", amount: totals.paymentFees },
+              { label: "GMO > GML project ILB", amount: ilbPartnerShareTotal },
+            ].map((r, i, arr) => (
+              <tr
+                key={r.label}
+                className={i < arr.length - 1 ? "border-b border-gray-800/50" : ""}
+              >
+                <td className="px-4 py-3 text-gray-300">{r.label}</td>
+                <td className="px-4 py-3 text-right text-gray-100 font-medium tabular-nums">
+                  {formatAmount(r.amount)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
 
       {/* Reconciliation */}

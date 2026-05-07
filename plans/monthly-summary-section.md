@@ -24,4 +24,5 @@ Two-line cards: label on top, amount below.
 2. Compute the ILB partner-share total from `data → projects` filtered by
    project name `"I Love Burger"` (matches the Settings entry). — done.
 3. Render the four cards above the Reconciliation block. — done.
-4. Update PROJECT.md changelog + commit.
+4. Convert the four cards into a single 4-row table (Label | Amount). — done.
+5. Update PROJECT.md changelog + commit.
