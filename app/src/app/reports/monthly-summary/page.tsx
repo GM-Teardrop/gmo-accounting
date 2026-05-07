@@ -543,10 +543,11 @@ export default function MonthlySummaryPage() {
                 const labelClass = it.bold ? "text-gray-100" : "text-gray-300";
                 const amountClass = it.bold ? "text-emerald-400" : "text-gray-100 font-medium";
                 const labelPadLeft = it.indent ? "pl-10" : "px-4";
+                const amountPadRight = it.indent ? "pr-10" : "pr-4";
                 return (
                   <tr key={it.label} className={rowClass}>
                     <td className={`${labelPadLeft} pr-4 py-3 ${labelClass}`}>{it.label}</td>
-                    <td className={`px-4 py-3 text-right tabular-nums ${amountClass}`}>
+                    <td className={`pl-4 ${amountPadRight} py-3 text-right tabular-nums ${amountClass}`}>
                       {formatAmount(it.amount)}
                     </td>
                   </tr>
