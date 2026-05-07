@@ -18,7 +18,7 @@ export async function fetchVendorSalesItems(
   filter?: SalesBreakdownFilter,
 ): Promise<SalesBreakdownItem[]> {
   const client = getRetohubVendorClient();
-  const excludedIds = loadExcludedPartnerIds();
+  const excludedIds = await loadExcludedPartnerIds();
 
   const mode = filter?.timeMode ?? "localbank";
   const reportDateExpr =

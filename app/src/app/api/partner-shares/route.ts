@@ -1,14 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   readPartnerShares,
-  writePartnerShares,
-  clearPartnerSharesCache,
-  type PartnerShareEntry,
+  upsertPartnerShare,
+  deletePartnerShare,
 } from "@/lib/partner-shares";
 
 export async function GET() {
   try {
-    return NextResponse.json({ data: readPartnerShares() });
+    return NextResponse.json({ data: await readPartnerShares() });
   } catch (e: unknown) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Failed to fetch partner shares" },
@@ -26,6 +25,7 @@ export async function POST(request: NextRequest) {
     const startDateRaw = typeof body.startDate === "string" ? body.startDate.trim() : "";
     const startDate = startDateRaw || undefined;
     const sharePercent = Number(body.sharePercent);
+    const id = typeof body.id === "string" && body.id ? body.id : undefined;
     if (!projectName) {
       return NextResponse.json({ error: "projectName is required" }, { status: 400 });
     }
@@ -35,32 +35,7 @@ export async function POST(request: NextRequest) {
     if (startDate && !/^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
       return NextResponse.json({ error: "startDate must be YYYY-MM-DD" }, { status: 400 });
     }
-    const entries = readPartnerShares();
-    const idFromBody = typeof body.id === "string" && body.id ? body.id : null;
-    const existing = idFromBody
-      ? entries.find((e) => e.id === idFromBody)
-      : entries.find(
-          (e) =>
-            e.projectName === projectName &&
-            (e.itemType ?? "") === (itemType ?? "") &&
-            (e.startDate ?? "") === (startDate ?? ""),
-        );
-    if (existing) {
-      existing.projectName = projectName;
-      existing.itemType = itemType;
-      existing.startDate = startDate;
-      existing.sharePercent = sharePercent;
-    } else {
-      entries.push({
-        id: crypto.randomUUID(),
-        projectName,
-        itemType,
-        startDate,
-        sharePercent,
-      } as PartnerShareEntry);
-    }
-    writePartnerShares(entries);
-    clearPartnerSharesCache();
+    await upsertPartnerShare({ id, projectName, itemType, startDate, sharePercent });
     return NextResponse.json({ ok: true });
   } catch (e: unknown) {
     return NextResponse.json(
@@ -75,9 +50,7 @@ export async function DELETE(request: NextRequest) {
     const { searchParams } = request.nextUrl;
     const id = searchParams.get("id");
     if (!id) return NextResponse.json({ error: "id is required" }, { status: 400 });
-    const entries = readPartnerShares().filter((e) => e.id !== id);
-    writePartnerShares(entries);
-    clearPartnerSharesCache();
+    await deletePartnerShare(id);
     return NextResponse.json({ ok: true });
   } catch (e: unknown) {
     return NextResponse.json(

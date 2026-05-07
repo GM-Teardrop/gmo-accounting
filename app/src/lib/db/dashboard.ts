@@ -199,7 +199,7 @@ async function computeKpisAndDaily(opts: ComputeOpts): Promise<{
   }
 
   // Sales items (retohub-api + vendor) — GMV + Platform Revenue side.
-  const partnerShares = loadPartnerSharesMap();
+  const partnerShares = await loadPartnerSharesMap();
   const apiItems = await safe("retohub-api", () =>
     fetchSalesBreakdownItems({ dateRange: { from: opts.from, to: opts.to }, timeMode: opts.timeMode, paymentStatus: ["paid"] })
   );

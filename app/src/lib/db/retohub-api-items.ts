@@ -1,4 +1,4 @@
-import { getRetohubApiClient } from "./clients";
+import { getRetohubApiClient, getAppClient } from "./clients";
 import { getPartnerSharePercent, type PartnerSharesMap } from "../partner-shares";
 import type { TimeMode } from "../types";
 import fs from "fs";
@@ -22,8 +22,8 @@ const ITEM_CATEGORY: Record<string, string> = {
 // Escrow types have actual seller payouts; 3rd-party types do not
 const ESCROW_TYPES = new Set(["express", "middleman", "rav", "dbsync"]);
 
-// Project mappings stored as local JSON file (no DB DDL permissions needed)
-const MAPPINGS_PATH = path.join(process.cwd(), "config", "project-mappings.json");
+// Project mappings live in the App DB (`project_mappings` table).
+const LEGACY_MAPPINGS_JSON_PATH = path.join(process.cwd(), "config", "project-mappings.json");
 
 export interface ProjectMappingEntry {
   id: string;
@@ -32,47 +32,102 @@ export interface ProjectMappingEntry {
   projectName: string;
 }
 
-function readMappingsFile(): ProjectMappingEntry[] {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function rowToMapping(r: any): ProjectMappingEntry {
+  return {
+    id: String(r.id),
+    matchType: r.match_type,
+    matchValue: r.match_value,
+    projectName: r.project_name,
+  };
+}
+
+// One-time import from the legacy JSON file when the table only contains the
+// migration's own seed rows or is empty. We import any user-added mapping
+// that isn't already present.
+async function importMappingsFromLegacyJsonIfNeeded(): Promise<void> {
+  if (!fs.existsSync(LEGACY_MAPPINGS_JSON_PATH)) return;
+  let raw: unknown;
   try {
-    if (!fs.existsSync(MAPPINGS_PATH)) {
-      // Seed defaults on first access
-      const defaults: ProjectMappingEntry[] = [
-        { id: crypto.randomUUID(), matchType: "item_type", matchValue: "uid", projectName: "Reto Hub" },
-        { id: crypto.randomUUID(), matchType: "item_type", matchValue: "wepay", projectName: "Reto Hub" },
-        { id: crypto.randomUUID(), matchType: "game_name", matchValue: "I LOVE BURGER", projectName: "I Love Burger" },
-        { id: crypto.randomUUID(), matchType: "brand_name", matchValue: "I LOVE BURGER", projectName: "I Love Burger" },
-        { id: crypto.randomUUID(), matchType: "brand_name", matchValue: "Official Store", projectName: "I Love Burger" },
-      ];
-      const dir = path.dirname(MAPPINGS_PATH);
-      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(MAPPINGS_PATH, JSON.stringify(defaults, null, 2));
-      return defaults;
-    }
-    return JSON.parse(fs.readFileSync(MAPPINGS_PATH, "utf-8"));
+    raw = JSON.parse(fs.readFileSync(LEGACY_MAPPINGS_JSON_PATH, "utf-8"));
   } catch {
-    return [];
+    return;
+  }
+  if (!Array.isArray(raw)) return;
+  const client = getAppClient();
+  for (const e of raw) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const entry = e as any;
+    const matchType = String(entry.matchType ?? "");
+    const matchValue = String(entry.matchValue ?? "");
+    const projectName = String(entry.projectName ?? "");
+    if (!matchType || !matchValue || !projectName) continue;
+    await client.$queryRawUnsafe(
+      `INSERT INTO project_mappings (match_type, match_value, project_name)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (match_type, match_value) DO NOTHING`,
+      matchType,
+      matchValue,
+      projectName,
+    );
   }
 }
 
-export function writeMappingsFile(entries: ProjectMappingEntry[]): void {
-  const dir = path.dirname(MAPPINGS_PATH);
-  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(MAPPINGS_PATH, JSON.stringify(entries, null, 2));
-  _projectMappingsCache = null; // clear cache
+let _legacyImported = false;
+
+async function ensureLegacyImported(): Promise<void> {
+  if (_legacyImported) return;
+  _legacyImported = true;
+  try {
+    await importMappingsFromLegacyJsonIfNeeded();
+  } catch {
+    // ignore
+  }
 }
 
-export function getProjectMappings(): ProjectMappingEntry[] {
-  return readMappingsFile();
+export async function getProjectMappings(): Promise<ProjectMappingEntry[]> {
+  await ensureLegacyImported();
+  const client = getAppClient();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rows: any[] = await client.$queryRawUnsafe(
+    `SELECT id, match_type, match_value, project_name
+       FROM project_mappings
+   ORDER BY match_type, match_value`,
+  );
+  return rows.map(rowToMapping);
 }
 
-let _projectMappingsCache: Map<string, string> | null = null;
-
-export function clearProjectMappingsCache() {
-  _projectMappingsCache = null;
+export async function upsertProjectMapping(
+  matchType: string,
+  matchValue: string,
+  projectName: string,
+): Promise<void> {
+  const client = getAppClient();
+  await client.$queryRawUnsafe(
+    `INSERT INTO project_mappings (match_type, match_value, project_name)
+     VALUES ($1, $2, $3)
+     ON CONFLICT (match_type, match_value) DO UPDATE SET project_name = EXCLUDED.project_name`,
+    matchType,
+    matchValue,
+    projectName,
+  );
 }
+
+export async function deleteProjectMapping(id: string): Promise<boolean> {
+  const client = getAppClient();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rows: any[] = await client.$queryRawUnsafe(
+    `DELETE FROM project_mappings WHERE id = $1 RETURNING id`,
+    id,
+  );
+  return rows.length > 0;
+}
+
+// Kept for callers — DB upserts are atomic so no shared cache to invalidate.
+export function clearProjectMappingsCache(): void {}
 
 export async function loadProjectMappings(): Promise<Map<string, string>> {
-  const entries = readMappingsFile();
+  const entries = await getProjectMappings();
   const map = new Map<string, string>();
   for (const e of entries) {
     map.set(`${e.matchType}:${e.matchValue}`, e.projectName);

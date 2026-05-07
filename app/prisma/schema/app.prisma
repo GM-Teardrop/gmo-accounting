@@ -28,3 +28,34 @@ model Memo {
   @@index([target])
   @@map("memos")
 }
+
+model ProjectMapping {
+  id          String @id @default(uuid())
+  matchType   String @map("match_type")
+  matchValue  String @map("match_value")
+  projectName String @map("project_name")
+
+  @@unique([matchType, matchValue])
+  @@map("project_mappings")
+}
+
+model PartnerShare {
+  id            String    @id @default(uuid())
+  projectName   String    @map("project_name")
+  itemType      String?   @map("item_type")
+  startDate     DateTime? @map("start_date") @db.Date
+  sharePercent  Decimal   @map("share_percent") @db.Decimal(5, 2)
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at")
+
+  @@map("partner_shares")
+}
+
+model VendorExcludePartner {
+  id        String   @id @default(uuid())
+  partnerId Int      @unique @map("partner_id")
+  label     String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("vendor_exclude_partners")
+}

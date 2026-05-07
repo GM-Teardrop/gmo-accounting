@@ -1,7 +1,8 @@
 import fs from "fs";
 import path from "path";
+import { getAppClient } from "./db/clients";
 
-const SHARES_PATH = path.join(process.cwd(), "config", "partner-shares.json");
+const LEGACY_JSON_PATH = path.join(process.cwd(), "config", "partner-shares.json");
 
 export interface PartnerShareEntry {
   id: string;
@@ -26,32 +27,122 @@ function shareKey(projectName: string, itemType?: string | null): string {
   return `${projectName}|${itemType ?? ""}`;
 }
 
-export function readPartnerShares(): PartnerShareEntry[] {
-  try {
-    if (!fs.existsSync(SHARES_PATH)) {
-      const seeded: PartnerShareEntry[] = DEFAULTS.map((d) => ({
-        id: crypto.randomUUID(),
-        ...d,
-      }));
-      const dir = path.dirname(SHARES_PATH);
-      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(SHARES_PATH, JSON.stringify(seeded, null, 2));
-      return seeded;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function rowToEntry(r: any): PartnerShareEntry {
+  return {
+    id: String(r.id),
+    projectName: r.project_name,
+    itemType: r.item_type ?? undefined,
+    startDate: r.start_date instanceof Date
+      ? r.start_date.toISOString().slice(0, 10)
+      : r.start_date ? String(r.start_date).slice(0, 10) : undefined,
+    sharePercent: Number(r.share_percent ?? 0),
+  };
+}
+
+// One-time import from the legacy JSON file when the table is empty.
+async function importFromLegacyJsonIfNeeded(): Promise<void> {
+  const client = getAppClient();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const [{ count }]: any[] = await client.$queryRawUnsafe(
+    `SELECT COUNT(*)::int AS count FROM partner_shares`,
+  );
+  if (count > 0) return;
+
+  let seeds: Omit<PartnerShareEntry, "id">[] = DEFAULTS;
+  if (fs.existsSync(LEGACY_JSON_PATH)) {
+    try {
+      const raw = JSON.parse(fs.readFileSync(LEGACY_JSON_PATH, "utf-8"));
+      if (Array.isArray(raw) && raw.length > 0) {
+        seeds = raw.map((e) => ({
+          projectName: String(e.projectName ?? ""),
+          itemType: e.itemType || undefined,
+          startDate: e.startDate || undefined,
+          sharePercent: Number(e.sharePercent) || 0,
+        }));
+      }
+    } catch {
+      // ignore — fall back to defaults
     }
-    return JSON.parse(fs.readFileSync(SHARES_PATH, "utf-8"));
-  } catch {
-    return [];
+  }
+  for (const s of seeds) {
+    if (!s.projectName) continue;
+    await client.$queryRawUnsafe(
+      `INSERT INTO partner_shares (project_name, item_type, start_date, share_percent, updated_at)
+       VALUES ($1, $2, $3::date, $4, NOW())
+       ON CONFLICT (project_name, COALESCE(item_type, ''), COALESCE(start_date, '0001-01-01'::date))
+       DO NOTHING`,
+      s.projectName,
+      s.itemType ?? null,
+      s.startDate ?? null,
+      s.sharePercent,
+    );
   }
 }
 
-export function writePartnerShares(entries: PartnerShareEntry[]): void {
-  const dir = path.dirname(SHARES_PATH);
-  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(SHARES_PATH, JSON.stringify(entries, null, 2));
+export async function readPartnerShares(): Promise<PartnerShareEntry[]> {
+  await importFromLegacyJsonIfNeeded();
+  const client = getAppClient();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rows: any[] = await client.$queryRawUnsafe(
+    `SELECT id, project_name, item_type, start_date, share_percent
+       FROM partner_shares
+   ORDER BY project_name, item_type NULLS FIRST, start_date NULLS FIRST`,
+  );
+  return rows.map(rowToEntry);
 }
 
-// Kept for callers — no in-memory cache to invalidate, but the named export
-// is referenced by the API route and the project-mappings flow.
+export interface PartnerShareUpsert {
+  id?: string;
+  projectName: string;
+  itemType?: string;
+  startDate?: string;
+  sharePercent: number;
+}
+
+export async function upsertPartnerShare(input: PartnerShareUpsert): Promise<void> {
+  const client = getAppClient();
+  if (input.id) {
+    await client.$queryRawUnsafe(
+      `UPDATE partner_shares
+          SET project_name = $2,
+              item_type = $3,
+              start_date = $4::date,
+              share_percent = $5,
+              updated_at = NOW()
+        WHERE id = $1`,
+      input.id,
+      input.projectName,
+      input.itemType ?? null,
+      input.startDate ?? null,
+      input.sharePercent,
+    );
+    return;
+  }
+  await client.$queryRawUnsafe(
+    `INSERT INTO partner_shares (project_name, item_type, start_date, share_percent, updated_at)
+     VALUES ($1, $2, $3::date, $4, NOW())
+     ON CONFLICT (project_name, COALESCE(item_type, ''), COALESCE(start_date, '0001-01-01'::date))
+     DO UPDATE SET share_percent = EXCLUDED.share_percent, updated_at = NOW()`,
+    input.projectName,
+    input.itemType ?? null,
+    input.startDate ?? null,
+    input.sharePercent,
+  );
+}
+
+export async function deletePartnerShare(id: string): Promise<boolean> {
+  const client = getAppClient();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rows: any[] = await client.$queryRawUnsafe(
+    `DELETE FROM partner_shares WHERE id = $1 RETURNING id`,
+    id,
+  );
+  return rows.length > 0;
+}
+
+// Kept for compatibility with older callers — DB upserts are atomic so no
+// shared cache to invalidate.
 export function clearPartnerSharesCache(): void {}
 
 // One slot in the date-ordered timeline for a given (project|itemType) bucket.
@@ -62,8 +153,8 @@ interface ShareSlot {
 
 export type PartnerSharesMap = Map<string, ShareSlot[]>;
 
-export function loadPartnerSharesMap(): PartnerSharesMap {
-  const entries = readPartnerShares();
+export async function loadPartnerSharesMap(): Promise<PartnerSharesMap> {
+  const entries = await readPartnerShares();
   const map: PartnerSharesMap = new Map();
   for (const e of entries) {
     const key = shareKey(e.projectName, e.itemType);
@@ -74,7 +165,6 @@ export function loadPartnerSharesMap(): PartnerSharesMap {
     });
     map.set(key, slots);
   }
-  // Sort each timeline ascending so picking is "last slot with startDate ≤ D".
   for (const slots of map.values()) {
     slots.sort((a, b) => a.startDate.localeCompare(b.startDate));
   }

@@ -58,7 +58,7 @@ export async function GET(request: NextRequest) {
       memoPromise,
     ]);
     const items = [...apiItems, ...vendorItems];
-    const partnerShares = loadPartnerSharesMap();
+    const partnerShares = await loadPartnerSharesMap();
     const months = computeMonthlySummary(items, partnerShares);
 
     const gatewayPaid = gatewaySummary.byStatus.paid?.amount ?? 0;

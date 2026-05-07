@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   readVendorExcludePartners,
-  writeVendorExcludePartners,
-  clearVendorExcludeCache,
+  upsertVendorExcludePartner,
+  deleteVendorExcludePartner,
 } from "@/lib/vendor-exclude-partners";
 
 export async function GET() {
   try {
-    return NextResponse.json({ data: readVendorExcludePartners() });
+    return NextResponse.json({ data: await readVendorExcludePartners() });
   } catch (e: unknown) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Failed to fetch excluded partners" },
@@ -24,15 +24,7 @@ export async function POST(request: NextRequest) {
     if (!Number.isFinite(partnerId) || partnerId <= 0) {
       return NextResponse.json({ error: "partnerId must be a positive integer" }, { status: 400 });
     }
-    const entries = readVendorExcludePartners();
-    const existing = entries.find((e) => e.partnerId === partnerId);
-    if (existing) {
-      if (label) existing.label = label;
-    } else {
-      entries.push({ id: crypto.randomUUID(), partnerId, label: label || `Partner ${partnerId}` });
-    }
-    writeVendorExcludePartners(entries);
-    clearVendorExcludeCache();
+    await upsertVendorExcludePartner(partnerId, label || `Partner ${partnerId}`);
     return NextResponse.json({ ok: true });
   } catch (e: unknown) {
     return NextResponse.json(
@@ -47,9 +39,7 @@ export async function DELETE(request: NextRequest) {
     const { searchParams } = request.nextUrl;
     const id = searchParams.get("id");
     if (!id) return NextResponse.json({ error: "id is required" }, { status: 400 });
-    const entries = readVendorExcludePartners().filter((e) => e.id !== id);
-    writeVendorExcludePartners(entries);
-    clearVendorExcludeCache();
+    await deleteVendorExcludePartner(id);
     return NextResponse.json({ ok: true });
   } catch (e: unknown) {
     return NextResponse.json(
