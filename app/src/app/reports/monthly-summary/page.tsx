@@ -501,9 +501,12 @@ export default function MonthlySummaryPage() {
               { label: "GMO > GML project ILB", amount: ilbPartnerShareTotal },
             ].map((r, i, arr) => {
               const isFirst = i === 0;
+              const isThird = i === 2;
               const isLast = i === arr.length - 1;
               const rowClass = isFirst
                 ? "font-bold border-b-4 border-double border-gray-600"
+                : isThird
+                ? "border-b border-gray-600"
                 : !isLast
                 ? "border-b border-gray-800/50"
                 : "";
