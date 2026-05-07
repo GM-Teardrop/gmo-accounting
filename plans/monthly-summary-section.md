@@ -37,4 +37,5 @@ Two-line cards: label on top, amount below.
 14. Treat row 1 as the parent of rows 2 and 3 — indent rows 2 and 3 under it. — done.
 15. Indent the amount column to the left for any indented row (`pr-10` on the amount cell). — done.
 16. Show a sub-group total amount (orange) on each sub-header row — "GMO > GML" = ilbPartnerShareTotal + withdrawTotals.gross; "GMO > ZenAll" = catsPartnerShareTotal. — done.
-17. Update PROJECT.md changelog + commit.
+17. Cap the Summary table width with `max-w-3xl`. — done.
+18. Update PROJECT.md changelog + commit.

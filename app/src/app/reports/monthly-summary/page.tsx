@@ -500,7 +500,7 @@ export default function MonthlySummaryPage() {
 
       {/* Summary */}
       <h2 className="text-lg font-semibold text-gray-200 mb-3">Summary</h2>
-      <div className="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden mb-8">
+      <div className="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden mb-8 max-w-3xl">
         <table className="w-full text-sm">
           <tbody>
             {(() => {
