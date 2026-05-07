@@ -26,6 +26,10 @@ export interface ExcelSheet {
   fillRows?: Record<number, string>;
   // 0-indexed rows → ARGB hex font color
   fontColorRows?: Record<number, string>;
+  // Per-cell font color override: rowIdx → colIdx → ARGB. Applied after
+  // fontColorRows / columnStyles, before highlightRows. Use this when a single
+  // cell needs its own color (e.g. amber amount with a non-amber label).
+  cellFontColors?: Record<number, Record<number, string>>;
   // Per-column (0-indexed) styling, applied to every data row (excludes header when hasHeader)
   columnStyles?: Record<number, ExcelColumnStyle>;
 }
@@ -113,6 +117,17 @@ export async function exportToExcel(filename: string, sheets: ExcelSheet[]): Pro
         row.eachCell((cell) => {
           cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb } };
         });
+      }
+    }
+
+    // Per-cell font color override (single-cell precision; runs before highlight)
+    if (sheet.cellFontColors) {
+      for (const [rStr, cols] of Object.entries(sheet.cellFontColors)) {
+        const row = ws.getRow(Number(rStr) + 1);
+        for (const [cStr, argb] of Object.entries(cols)) {
+          const cell = row.getCell(Number(cStr) + 1);
+          cell.font = { ...(cell.font ?? {}), color: { argb } };
+        }
       }
     }
 

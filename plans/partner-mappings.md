@@ -85,3 +85,8 @@ when the type is `withdraw_gross`. Add nav link under Settings.
    `text-orange-400`. Sub-group header amounts and the GMO A/P positive-
    value branch both updated; export still maps the `text-amber-300`
    sentinel to `AMBER_ARGB`. — done.
+11. Restrict the export's amber/emerald accent to the **amount cell only**
+   (matching the on-screen UI where the label stays default-colored).
+   Added `cellFontColors: Record<rowIdx, Record<colIdx, argb>>` to the
+   Excel helper; the Summary export now drives accents through it instead
+   of `fontColorRows` (whole-row). — done.
