@@ -33,4 +33,5 @@ Two-line cards: label on top, amount below.
 10. Group rows 4 and 5 under a "GMO > GML" sub-header, and row 6 under a "GMO > ZenAll" sub-header. — done.
 11. Indent rows under each sub-group header (label gets `pl-10`). — done.
 12. Color the first row's amount orange (`text-orange-400`). — done.
-13. Update PROJECT.md changelog + commit.
+13. Switch the first row's amount color to green (`text-emerald-400`). — done.
+14. Update PROJECT.md changelog + commit.

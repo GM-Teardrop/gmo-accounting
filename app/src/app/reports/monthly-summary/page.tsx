@@ -541,7 +541,7 @@ export default function MonthlySummaryPage() {
                   : "";
                 const rowClass = `${it.bold ? "font-bold" : ""} ${borderCls}`.trim();
                 const labelClass = it.bold ? "text-gray-100" : "text-gray-300";
-                const amountClass = it.bold ? "text-orange-400" : "text-gray-100 font-medium";
+                const amountClass = it.bold ? "text-emerald-400" : "text-gray-100 font-medium";
                 const labelPadLeft = it.indent ? "pl-10" : "px-4";
                 return (
                   <tr key={it.label} className={rowClass}>
