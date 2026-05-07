@@ -270,6 +270,15 @@ export default function MonthlySummaryPage() {
         .reduce((s, p) => s + p.partnerShare, 0),
     0,
   );
+  const CATS_PROJECT = "CATS & SOUP";
+  const catsPartnerShareTotal = data.reduce(
+    (sum, row) =>
+      sum +
+      row.projects
+        .filter((p) => p.project === CATS_PROJECT)
+        .reduce((s, p) => s + p.partnerShare, 0),
+    0,
+  );
 
   // Memo-adjusted totals used by Sales table, Reconciliation panel, and Export.
   const adjustedGrossReceived = totals.grossReceived + memoTotals.sale_gross;
@@ -500,6 +509,7 @@ export default function MonthlySummaryPage() {
               { label: "ค่า payment fee GMO", amount: totals.paymentFees },
               { label: "> GML: I Love Burger (Partner Share)", amount: ilbPartnerShareTotal },
               { label: "> GML: widthdraw request", amount: withdrawTotals.gross },
+              { label: ">ZenAll: CATS & SOUP (Partner Share)", amount: catsPartnerShareTotal },
             ].map((r, i, arr) => {
               const isFirst = i === 0;
               const isThird = i === 2;
