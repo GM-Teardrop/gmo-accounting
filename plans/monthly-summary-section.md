@@ -34,4 +34,5 @@ Two-line cards: label on top, amount below.
 11. Indent rows under each sub-group header (label gets `pl-10`). — done.
 12. Color the first row's amount orange (`text-orange-400`). — done.
 13. Switch the first row's amount color to green (`text-emerald-400`). — done.
-14. Update PROJECT.md changelog + commit.
+14. Treat row 1 as the parent of rows 2 and 3 — indent rows 2 and 3 under it. — done.
+15. Update PROJECT.md changelog + commit.

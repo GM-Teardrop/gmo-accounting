@@ -509,8 +509,8 @@ export default function MonthlySummaryPage() {
                 | { kind: "header"; label: string };
               const items: SumRow[] = [
                 { kind: "row", label: "เงินเข้า GMO ทั้งหมด", amount: adjustedGrossReceived, bold: true, doubleUnderline: true },
-                { kind: "row", label: "รายได้ตาม Project GMO", amount: totals.gmv },
-                { kind: "row", label: "ค่า payment fee GMO", amount: totals.paymentFees, solidUnderline: true },
+                { kind: "row", label: "รายได้ตาม Project GMO", amount: totals.gmv, indent: true },
+                { kind: "row", label: "ค่า payment fee GMO", amount: totals.paymentFees, indent: true, solidUnderline: true },
                 { kind: "header", label: "GMO > GML" },
                 { kind: "row", label: "> GML: I Love Burger (Partner Share)", amount: ilbPartnerShareTotal, indent: true },
                 { kind: "row", label: "> GML: widthdraw request", amount: withdrawTotals.gross, indent: true },
