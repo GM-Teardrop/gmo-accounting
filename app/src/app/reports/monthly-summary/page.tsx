@@ -498,7 +498,7 @@ export default function MonthlySummaryPage() {
               { label: "เงินเข้า GMO ทั้งหมด", amount: adjustedGrossReceived },
               { label: "รายได้ตาม Project GMO", amount: totals.gmv },
               { label: "ค่า payment fee GMO", amount: totals.paymentFees },
-              { label: "> GML I Love Burger (Partner Share)", amount: ilbPartnerShareTotal },
+              { label: "> GML: I Love Burger (Partner Share)", amount: ilbPartnerShareTotal },
             ].map((r, i, arr) => {
               const isFirst = i === 0;
               const isThird = i === 2;
