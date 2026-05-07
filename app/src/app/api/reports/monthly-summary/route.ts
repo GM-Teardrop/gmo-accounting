@@ -13,6 +13,7 @@ import { fetchGmoGatewaySummary } from "@/lib/db/gmo-gateway";
 import { fetchAccountsPayableSummary } from "@/lib/db/retohub-payables";
 import { fetchMemoAdjustments } from "@/lib/db/app";
 import { loadPartnerSharesMap } from "@/lib/partner-shares";
+import { readPartnerMappings } from "@/lib/partner-mappings";
 import type { TimeMode } from "@/lib/types";
 
 export async function GET(request: NextRequest) {
@@ -60,6 +61,7 @@ export async function GET(request: NextRequest) {
     const items = [...apiItems, ...vendorItems];
     const partnerShares = await loadPartnerSharesMap();
     const months = computeMonthlySummary(items, partnerShares);
+    const partnerMappings = await readPartnerMappings();
 
     const gatewayPaid = gatewaySummary.byStatus.paid?.amount ?? 0;
     const openingBalance = ap?.openingBalance ?? 0;
@@ -71,6 +73,7 @@ export async function GET(request: NextRequest) {
       openingBalance,
       memoAdjustments: memoAdj.byMonthAndTarget,
       memoTotals: memoAdj.byTarget,
+      partnerMappings,
     });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "Failed to fetch monthly summary";

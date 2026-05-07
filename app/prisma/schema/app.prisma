@@ -51,6 +51,18 @@ model PartnerShare {
   @@map("partner_shares")
 }
 
+model PartnerMapping {
+  id          String   @id @default(uuid())
+  partnerName String   @map("partner_name")
+  sourceType  String   @map("source_type")
+  sourceValue String?  @map("source_value")
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@map("partner_mappings")
+}
+
 model VendorExcludePartner {
   id        String   @id @default(uuid())
   partnerId Int      @unique @map("partner_id")

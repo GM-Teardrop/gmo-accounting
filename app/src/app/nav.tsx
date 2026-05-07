@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, List, ShoppingCart, Package, Settings, Database, FileBarChart, CalendarRange, Map, Percent, Banknote, UserX, StickyNote } from "lucide-react";
+import { LayoutDashboard, List, ShoppingCart, Package, Settings, Database, FileBarChart, CalendarRange, Map, Percent, Banknote, UserX, StickyNote, Users } from "lucide-react";
 
 interface NavLink {
   href: string;
@@ -43,6 +43,7 @@ const sections: NavSection[] = [
     links: [
       { href: "/settings/project-mappings", label: "Project Mappings", icon: Map },
       { href: "/settings/partner-shares", label: "Partner Shares", icon: Percent },
+      { href: "/settings/partner-mappings", label: "Partner Mappings", icon: Users },
       { href: "/settings/vendor-exclude-partners", label: "Vendor Excludes", icon: UserX },
       { href: "/settings", label: "Connection", icon: Settings },
     ],

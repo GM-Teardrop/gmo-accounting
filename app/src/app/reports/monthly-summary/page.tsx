@@ -73,6 +73,16 @@ const EMPTY_MEMO_TOTALS: MemoTargetTotals = {
   gateway_paid: 0,
 };
 
+type PartnerMappingSourceType = "project" | "withdraw_gross";
+
+interface PartnerMapping {
+  id: string;
+  partnerName: string;
+  sourceType: PartnerMappingSourceType;
+  sourceValue: string | null;
+  sortOrder: number;
+}
+
 interface ApiResponse {
   data: MonthRow[];
   withdraws?: WithdrawMonthRow[];
@@ -80,6 +90,7 @@ interface ApiResponse {
   openingBalance?: number;
   memoAdjustments?: Record<string, MemoTargetTotals>; // YYYY-MM → target totals
   memoTotals?: MemoTargetTotals;
+  partnerMappings?: PartnerMapping[];
   error?: string;
 }
 
@@ -113,6 +124,7 @@ export default function MonthlySummaryPage() {
   const [openingBalance, setOpeningBalance] = useState(0);
   const [memoAdjustments, setMemoAdjustments] = useState<Record<string, MemoTargetTotals>>({});
   const [memoTotals, setMemoTotals] = useState<MemoTargetTotals>(EMPTY_MEMO_TOTALS);
+  const [partnerMappings, setPartnerMappings] = useState<PartnerMapping[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -151,6 +163,7 @@ export default function MonthlySummaryPage() {
           setOpeningBalance(res.openingBalance ?? 0);
           setMemoAdjustments(res.memoAdjustments ?? {});
           setMemoTotals(res.memoTotals ?? EMPTY_MEMO_TOTALS);
+          setPartnerMappings(res.partnerMappings ?? []);
           setError(null);
           // Auto-expand all months
           const keys = new Set<string>();
@@ -258,27 +271,19 @@ export default function MonthlySummaryPage() {
   const periodClosingBalance =
     openingBalance - totalSalesPayout + withdrawTotals.net + withdrawTotals.fee;
 
-  // I Love Burger partner-share total across the visible period — used by the
-  // Summary section's "GMO > GML project ILB" line. Project name match is
-  // exact against the Settings entry.
-  const ILB_PROJECT = "I Love Burger";
-  const ilbPartnerShareTotal = data.reduce(
-    (sum, row) =>
-      sum +
-      row.projects
-        .filter((p) => p.project === ILB_PROJECT)
-        .reduce((s, p) => s + p.partnerShare, 0),
-    0,
-  );
-  const CATS_PROJECT = "CATS & SOUP";
-  const catsPartnerShareTotal = data.reduce(
-    (sum, row) =>
-      sum +
-      row.projects
-        .filter((p) => p.project === CATS_PROJECT)
-        .reduce((s, p) => s + p.partnerShare, 0),
-    0,
-  );
+  // Per-project partnerShare totals across the visible period. Driven by
+  // partner_mappings (Settings → Partner Mappings). Each mapping row attaches
+  // a source (a project's Partner Share, or the period's withdraws gross) to
+  // a partner; the Summary section groups by partner.
+  const projectPartnerShareTotals = new Map<string, number>();
+  for (const row of data) {
+    for (const p of row.projects) {
+      projectPartnerShareTotals.set(
+        p.project,
+        (projectPartnerShareTotals.get(p.project) ?? 0) + p.partnerShare,
+      );
+    }
+  }
 
   // Memo-adjusted totals used by Sales table, Reconciliation panel, and Export.
   const adjustedGrossReceived = totals.grossReceived + memoTotals.sale_gross;
@@ -507,22 +512,69 @@ export default function MonthlySummaryPage() {
               type SumRow =
                 | { kind: "row"; label: string; amount: number; bold?: boolean; doubleUnderline?: boolean; solidUnderline?: boolean; indent?: boolean; amountColor?: string }
                 | { kind: "header"; label: string; amount?: number };
-              const gmlTotal = ilbPartnerShareTotal + withdrawTotals.gross;
-              const zenAllTotal = catsPartnerShareTotal;
+              // Group partner-mapping rows by partner, preserving sort order.
+              const partnerOrder: string[] = [];
+              const partnerRows = new Map<string, PartnerMapping[]>();
+              for (const m of partnerMappings) {
+                if (!partnerRows.has(m.partnerName)) {
+                  partnerOrder.push(m.partnerName);
+                  partnerRows.set(m.partnerName, []);
+                }
+                partnerRows.get(m.partnerName)!.push(m);
+              }
+              for (const list of partnerRows.values()) {
+                list.sort((a, b) => a.sortOrder - b.sortOrder);
+              }
+
+              function amountForMapping(m: PartnerMapping): number {
+                if (m.sourceType === "withdraw_gross") return withdrawTotals.gross;
+                if (m.sourceType === "project") {
+                  return projectPartnerShareTotals.get(m.sourceValue ?? "") ?? 0;
+                }
+                return 0;
+              }
+              function labelForMapping(m: PartnerMapping): string {
+                if (m.sourceType === "withdraw_gross") return `> ${m.partnerName}: withdraw request`;
+                return `> ${m.partnerName}: ${m.sourceValue ?? ""} (Partner Share)`;
+              }
+
+              const partnerTotals: Record<string, number> = {};
+              let allPartnerTotal = 0;
+              for (const partner of partnerOrder) {
+                const sum = (partnerRows.get(partner) ?? []).reduce((s, m) => s + amountForMapping(m), 0);
+                partnerTotals[partner] = sum;
+                allPartnerTotal += sum;
+              }
+
               const gmoAP = adjustedSellerPayout - withdrawTotals.gross;
-              const gmoNetIncome = adjustedGrossReceived - (gmlTotal + zenAllTotal) - gmoAP;
+              const gmoNetIncome = adjustedGrossReceived - allPartnerTotal - gmoAP;
+
               const items: SumRow[] = [
                 { kind: "row", label: "เงินเข้า GMO ทั้งหมด", amount: adjustedGrossReceived, bold: true, doubleUnderline: true },
                 { kind: "row", label: "รายได้ตาม Project GMO", amount: totals.gmv, indent: true },
                 { kind: "row", label: "ค่า payment fee GMO", amount: totals.paymentFees, indent: true, solidUnderline: true },
-                { kind: "header", label: "GMO > GML", amount: gmlTotal },
-                { kind: "row", label: "> GML: I Love Burger (Partner Share)", amount: ilbPartnerShareTotal, indent: true },
-                { kind: "row", label: "> GML: widthdraw request", amount: withdrawTotals.gross, indent: true },
-                { kind: "header", label: "GMO > ZenAll", amount: zenAllTotal },
-                { kind: "row", label: ">ZenAll: CATS & SOUP (Partner Share)", amount: catsPartnerShareTotal, indent: true, solidUnderline: true },
+              ];
+              partnerOrder.forEach((partner, partnerIdx) => {
+                const isLastPartner = partnerIdx === partnerOrder.length - 1;
+                items.push({ kind: "header", label: `GMO > ${partner}`, amount: partnerTotals[partner] });
+                const list = partnerRows.get(partner) ?? [];
+                list.forEach((m, j) => {
+                  const isLastInPartner = j === list.length - 1;
+                  items.push({
+                    kind: "row",
+                    label: labelForMapping(m),
+                    amount: amountForMapping(m),
+                    indent: true,
+                    // Solid underline below the very last partner row (separates
+                    // partner block from the GMO A/P + net-income tally).
+                    solidUnderline: isLastPartner && isLastInPartner,
+                  });
+                });
+              });
+              items.push(
                 { kind: "row", label: "GMO A/P", amount: gmoAP, bold: true, amountColor: gmoAP > 0 ? "text-orange-400" : "text-emerald-400" },
                 { kind: "row", label: "GMO net income", amount: gmoNetIncome, bold: true, doubleUnderline: true },
-              ];
+              );
               return items.map((it, i, arr) => {
                 const isLast = i === arr.length - 1;
                 const next = arr[i + 1];
