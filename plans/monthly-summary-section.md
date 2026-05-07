@@ -41,4 +41,5 @@ Two-line cards: label on top, amount below.
 18. Add two final rows: "GMO A/P" = `adjustedSellerPayout − withdrawTotals.gross`; "GMO net income" = row 1 − (gmlTotal + zenAllTotal) − GMO A/P. Net income styled bold + double underline + green like row 1. — done.
 19. Color GMO A/P amount orange when positive, green when zero/negative (via new `amountColor` field). — done.
 20. Bold the sub-group header rows (GMO > GML, GMO > ZenAll) and the GMO A/P row. — done.
-21. Update PROJECT.md changelog + commit.
+21. Drop the small/uppercase/dim styling from sub-group headers so the bold reads clearly — match regular row size with `text-gray-200` and full padding. — done.
+22. Update PROJECT.md changelog + commit.

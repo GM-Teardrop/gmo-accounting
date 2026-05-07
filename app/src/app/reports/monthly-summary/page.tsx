@@ -529,10 +529,10 @@ export default function MonthlySummaryPage() {
                 if (it.kind === "header") {
                   return (
                     <tr key={`h-${i}`} className="bg-gray-800/40 font-bold">
-                      <td className="px-4 py-2 text-xs uppercase tracking-wide text-gray-400">
+                      <td className="px-4 py-3 text-gray-200">
                         {it.label}
                       </td>
-                      <td className="pl-4 pr-4 py-2 text-right tabular-nums text-orange-400">
+                      <td className="pl-4 pr-4 py-3 text-right tabular-nums text-orange-400">
                         {it.amount !== undefined ? formatAmount(it.amount) : ""}
                       </td>
                     </tr>
