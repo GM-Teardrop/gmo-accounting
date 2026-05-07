@@ -69,4 +69,8 @@ when the type is `withdraw_gross`. Add nav link under Settings.
 4. Settings page + nav entry — done. Page at `/settings/partner-mappings`; nav link uses Users icon.
 5. Wire mappings into the monthly-summary API + Summary section render — done.
 6. Apply migration; type-check; smoke test — done. Migration applied; tsc clean; GET /api/partner-mappings returns the three seed rows.
-7. Update PROJECT.md + commit on dev — in progress.
+7. Update PROJECT.md + commit on dev — done (initial scope).
+8. Include the Summary table in the Excel export — done. Hoisted the
+   `summaryItems` build to component scope so render and export share a
+   single source of truth; export adds a "Summary" tab as the first sheet
+   with bold/color/underline parity with the on-screen table.

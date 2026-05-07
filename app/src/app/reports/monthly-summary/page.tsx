@@ -295,12 +295,126 @@ export default function MonthlySummaryPage() {
     memoTotals.withdraw_payable !== 0 ||
     memoTotals.gateway_paid !== 0;
 
+  // Summary section items — shared by the on-page table render and the Excel
+  // export. SumRow is a discriminated union with header rows that span the
+  // partner sub-groups and standard amount rows for everything else.
+  type SumRow =
+    | { kind: "row"; label: string; amount: number; bold?: boolean; doubleUnderline?: boolean; solidUnderline?: boolean; indent?: boolean; amountColor?: string }
+    | { kind: "header"; label: string; amount?: number };
+
+  const summaryItems: SumRow[] = (() => {
+    const partnerOrder: string[] = [];
+    const partnerRows = new Map<string, PartnerMapping[]>();
+    for (const m of partnerMappings) {
+      if (!partnerRows.has(m.partnerName)) {
+        partnerOrder.push(m.partnerName);
+        partnerRows.set(m.partnerName, []);
+      }
+      partnerRows.get(m.partnerName)!.push(m);
+    }
+    for (const list of partnerRows.values()) {
+      list.sort((a, b) => a.sortOrder - b.sortOrder);
+    }
+
+    function amountForMapping(m: PartnerMapping): number {
+      if (m.sourceType === "withdraw_gross") return withdrawTotals.gross;
+      if (m.sourceType === "project") {
+        return projectPartnerShareTotals.get(m.sourceValue ?? "") ?? 0;
+      }
+      return 0;
+    }
+    function labelForMapping(m: PartnerMapping): string {
+      if (m.sourceType === "withdraw_gross") return `> ${m.partnerName}: withdraw request`;
+      return `> ${m.partnerName}: ${m.sourceValue ?? ""} (Partner Share)`;
+    }
+
+    const partnerTotals: Record<string, number> = {};
+    let allPartnerTotal = 0;
+    for (const partner of partnerOrder) {
+      const sum = (partnerRows.get(partner) ?? []).reduce((s, m) => s + amountForMapping(m), 0);
+      partnerTotals[partner] = sum;
+      allPartnerTotal += sum;
+    }
+
+    const gmoAP = adjustedSellerPayout - withdrawTotals.gross;
+    const gmoNetIncome = adjustedGrossReceived - allPartnerTotal - gmoAP;
+
+    const items: SumRow[] = [
+      { kind: "row", label: "เงินเข้า GMO ทั้งหมด", amount: adjustedGrossReceived, bold: true, doubleUnderline: true },
+      { kind: "row", label: "รายได้ตาม Project GMO", amount: totals.gmv, indent: true },
+      { kind: "row", label: "ค่า payment fee GMO", amount: totals.paymentFees, indent: true, solidUnderline: true },
+    ];
+    partnerOrder.forEach((partner, partnerIdx) => {
+      const isLastPartner = partnerIdx === partnerOrder.length - 1;
+      items.push({ kind: "header", label: `GMO > ${partner}`, amount: partnerTotals[partner] });
+      const list = partnerRows.get(partner) ?? [];
+      list.forEach((m, j) => {
+        const isLastInPartner = j === list.length - 1;
+        items.push({
+          kind: "row",
+          label: labelForMapping(m),
+          amount: amountForMapping(m),
+          indent: true,
+          solidUnderline: isLastPartner && isLastInPartner,
+        });
+      });
+    });
+    items.push(
+      { kind: "row", label: "GMO A/P", amount: gmoAP, bold: true, amountColor: gmoAP > 0 ? "text-orange-400" : "text-emerald-400" },
+      { kind: "row", label: "GMO net income", amount: gmoNetIncome, bold: true, doubleUnderline: true },
+    );
+    return items;
+  })();
+
   async function handleExport() {
     // Tailwind → Excel ARGB (Excel-readable on white background)
     const AMBER_ARGB = "FFD97706";    // amber-600
     const EMERALD_ARGB = "FF059669";  // emerald-600
+    const ORANGE_ARGB = "FFEA580C";   // orange-600 — sub-group totals
 
     const sheets: ExcelSheet[] = [];
+
+    // 0) Summary — same shape as the on-screen Summary table. Headers, indents,
+    //    underlines and bold/colored amounts mirror the page where the Excel
+    //    helper allows (color is whole-row for special accents).
+    {
+      const sumRows: ExcelSheet["rows"] = [["Label", "Amount"]];
+      const boldRowIdxs: number[] = [];
+      const fontColorRows: Record<number, string> = {};
+      const borderBottomRowIdxs: number[] = [];
+      const doubleBorderBottomRowIdxs: number[] = [];
+      const fillRowIdxs: Record<number, string> = {};
+      summaryItems.forEach((it) => {
+        const indent = it.kind === "row" && it.indent ? "    " : "";
+        const label = `${indent}${it.label}`;
+        const amount = it.kind === "header" ? (it.amount ?? 0) : it.amount;
+        const rowIdx = sumRows.length; // 0-based; helper treats 0 as the header row
+        sumRows.push([label, amount]);
+        if (it.kind === "header") {
+          boldRowIdxs.push(rowIdx);
+          fontColorRows[rowIdx] = ORANGE_ARGB;
+          fillRowIdxs[rowIdx] = "FF1F2937";  // matches the on-screen bg-gray-800/40 tint
+        } else if (it.bold) {
+          boldRowIdxs.push(rowIdx);
+          if (it.amountColor === "text-orange-400") fontColorRows[rowIdx] = ORANGE_ARGB;
+          else if (it.amountColor === "text-emerald-400") fontColorRows[rowIdx] = EMERALD_ARGB;
+          else fontColorRows[rowIdx] = EMERALD_ARGB; // bold default amounts use emerald (row 1 + net income)
+        }
+        if (it.kind === "row" && it.solidUnderline) borderBottomRowIdxs.push(rowIdx);
+        if (it.kind === "row" && it.doubleUnderline) doubleBorderBottomRowIdxs.push(rowIdx);
+      });
+      sheets.push({
+        name: "Summary",
+        hasHeader: true,
+        columnWidths: [56, 20],
+        rows: sumRows,
+        boldRows: boldRowIdxs,
+        fontColorRows,
+        fillRows: fillRowIdxs,
+        borderBottomRows: borderBottomRowIdxs,
+        doubleBorderBottomRows: doubleBorderBottomRowIdxs,
+      });
+    }
 
     // 1) Reconciliation — divider between sections + highlight Difference rows.
     // Values include memo adjustments to match the on-screen panel.
@@ -508,74 +622,7 @@ export default function MonthlySummaryPage() {
       <div className="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden mb-8 max-w-3xl">
         <table className="w-full text-sm">
           <tbody>
-            {(() => {
-              type SumRow =
-                | { kind: "row"; label: string; amount: number; bold?: boolean; doubleUnderline?: boolean; solidUnderline?: boolean; indent?: boolean; amountColor?: string }
-                | { kind: "header"; label: string; amount?: number };
-              // Group partner-mapping rows by partner, preserving sort order.
-              const partnerOrder: string[] = [];
-              const partnerRows = new Map<string, PartnerMapping[]>();
-              for (const m of partnerMappings) {
-                if (!partnerRows.has(m.partnerName)) {
-                  partnerOrder.push(m.partnerName);
-                  partnerRows.set(m.partnerName, []);
-                }
-                partnerRows.get(m.partnerName)!.push(m);
-              }
-              for (const list of partnerRows.values()) {
-                list.sort((a, b) => a.sortOrder - b.sortOrder);
-              }
-
-              function amountForMapping(m: PartnerMapping): number {
-                if (m.sourceType === "withdraw_gross") return withdrawTotals.gross;
-                if (m.sourceType === "project") {
-                  return projectPartnerShareTotals.get(m.sourceValue ?? "") ?? 0;
-                }
-                return 0;
-              }
-              function labelForMapping(m: PartnerMapping): string {
-                if (m.sourceType === "withdraw_gross") return `> ${m.partnerName}: withdraw request`;
-                return `> ${m.partnerName}: ${m.sourceValue ?? ""} (Partner Share)`;
-              }
-
-              const partnerTotals: Record<string, number> = {};
-              let allPartnerTotal = 0;
-              for (const partner of partnerOrder) {
-                const sum = (partnerRows.get(partner) ?? []).reduce((s, m) => s + amountForMapping(m), 0);
-                partnerTotals[partner] = sum;
-                allPartnerTotal += sum;
-              }
-
-              const gmoAP = adjustedSellerPayout - withdrawTotals.gross;
-              const gmoNetIncome = adjustedGrossReceived - allPartnerTotal - gmoAP;
-
-              const items: SumRow[] = [
-                { kind: "row", label: "เงินเข้า GMO ทั้งหมด", amount: adjustedGrossReceived, bold: true, doubleUnderline: true },
-                { kind: "row", label: "รายได้ตาม Project GMO", amount: totals.gmv, indent: true },
-                { kind: "row", label: "ค่า payment fee GMO", amount: totals.paymentFees, indent: true, solidUnderline: true },
-              ];
-              partnerOrder.forEach((partner, partnerIdx) => {
-                const isLastPartner = partnerIdx === partnerOrder.length - 1;
-                items.push({ kind: "header", label: `GMO > ${partner}`, amount: partnerTotals[partner] });
-                const list = partnerRows.get(partner) ?? [];
-                list.forEach((m, j) => {
-                  const isLastInPartner = j === list.length - 1;
-                  items.push({
-                    kind: "row",
-                    label: labelForMapping(m),
-                    amount: amountForMapping(m),
-                    indent: true,
-                    // Solid underline below the very last partner row (separates
-                    // partner block from the GMO A/P + net-income tally).
-                    solidUnderline: isLastPartner && isLastInPartner,
-                  });
-                });
-              });
-              items.push(
-                { kind: "row", label: "GMO A/P", amount: gmoAP, bold: true, amountColor: gmoAP > 0 ? "text-orange-400" : "text-emerald-400" },
-                { kind: "row", label: "GMO net income", amount: gmoNetIncome, bold: true, doubleUnderline: true },
-              );
-              return items.map((it, i, arr) => {
+            {summaryItems.map((it, i, arr) => {
                 const isLast = i === arr.length - 1;
                 const next = arr[i + 1];
                 if (it.kind === "header") {
@@ -614,8 +661,7 @@ export default function MonthlySummaryPage() {
                     </td>
                   </tr>
                 );
-              });
-            })()}
+              })}
           </tbody>
         </table>
       </div>
