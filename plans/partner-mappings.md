@@ -80,3 +80,8 @@ when the type is `withdraw_gross`. Add nav link under Settings.
    rows on Withdraws/Sales), and replaced ORANGE_ARGB with AMBER_ARGB so
    the sub-group amount color matches Partner Share / 3rd-Party Fee
    elsewhere. — done.
+10. Fix the on-screen Summary table to also use `text-amber-300` (matching
+   Partner Share / 3rd Party Fee in Withdraws & Sales) instead of
+   `text-orange-400`. Sub-group header amounts and the GMO A/P positive-
+   value branch both updated; export still maps the `text-amber-300`
+   sentinel to `AMBER_ARGB`. — done.

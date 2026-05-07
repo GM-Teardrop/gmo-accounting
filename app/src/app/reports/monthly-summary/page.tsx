@@ -360,7 +360,7 @@ export default function MonthlySummaryPage() {
       });
     });
     items.push(
-      { kind: "row", label: "GMO A/P", amount: gmoAP, bold: true, amountColor: gmoAP > 0 ? "text-orange-400" : "text-emerald-400" },
+      { kind: "row", label: "GMO A/P", amount: gmoAP, bold: true, amountColor: gmoAP > 0 ? "text-amber-300" : "text-emerald-400" },
       { kind: "row", label: "GMO net income", amount: gmoNetIncome, bold: true, doubleUnderline: true },
     );
     return items;
@@ -396,7 +396,7 @@ export default function MonthlySummaryPage() {
           highlightRowIdxs.push(rowIdx);
           fontColorRows[rowIdx] = AMBER_ARGB;
         } else if (it.bold) {
-          if (it.amountColor === "text-orange-400") {
+          if (it.amountColor === "text-amber-300") {
             boldRowIdxs.push(rowIdx);
             fontColorRows[rowIdx] = AMBER_ARGB;
           } else if (it.amountColor === "text-emerald-400") {
@@ -639,7 +639,7 @@ export default function MonthlySummaryPage() {
                       <td className="px-4 py-3 text-gray-200">
                         {it.label}
                       </td>
-                      <td className="pl-4 pr-4 py-3 text-right tabular-nums text-orange-400">
+                      <td className="pl-4 pr-4 py-3 text-right tabular-nums text-amber-300">
                         {it.amount !== undefined ? formatAmount(it.amount) : ""}
                       </td>
                     </tr>
