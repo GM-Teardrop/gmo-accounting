@@ -505,7 +505,7 @@ export default function MonthlySummaryPage() {
           <tbody>
             {(() => {
               type SumRow =
-                | { kind: "row"; label: string; amount: number; bold?: boolean; doubleUnderline?: boolean; solidUnderline?: boolean; indent?: boolean }
+                | { kind: "row"; label: string; amount: number; bold?: boolean; doubleUnderline?: boolean; solidUnderline?: boolean; indent?: boolean; amountColor?: string }
                 | { kind: "header"; label: string; amount?: number };
               const gmlTotal = ilbPartnerShareTotal + withdrawTotals.gross;
               const zenAllTotal = catsPartnerShareTotal;
@@ -520,7 +520,7 @@ export default function MonthlySummaryPage() {
                 { kind: "row", label: "> GML: widthdraw request", amount: withdrawTotals.gross, indent: true },
                 { kind: "header", label: "GMO > ZenAll", amount: zenAllTotal },
                 { kind: "row", label: ">ZenAll: CATS & SOUP (Partner Share)", amount: catsPartnerShareTotal, indent: true, solidUnderline: true },
-                { kind: "row", label: "GMO A/P", amount: gmoAP },
+                { kind: "row", label: "GMO A/P", amount: gmoAP, amountColor: gmoAP > 0 ? "text-orange-400" : "text-emerald-400" },
                 { kind: "row", label: "GMO net income", amount: gmoNetIncome, bold: true, doubleUnderline: true },
               ];
               return items.map((it, i, arr) => {
@@ -547,7 +547,11 @@ export default function MonthlySummaryPage() {
                   : "";
                 const rowClass = `${it.bold ? "font-bold" : ""} ${borderCls}`.trim();
                 const labelClass = it.bold ? "text-gray-100" : "text-gray-300";
-                const amountClass = it.bold ? "text-emerald-400" : "text-gray-100 font-medium";
+                const amountClass = it.amountColor
+                  ? `${it.amountColor} font-medium`
+                  : it.bold
+                  ? "text-emerald-400"
+                  : "text-gray-100 font-medium";
                 const labelPadLeft = it.indent ? "pl-10" : "px-4";
                 const amountPadRight = it.indent ? "pr-10" : "pr-4";
                 return (
