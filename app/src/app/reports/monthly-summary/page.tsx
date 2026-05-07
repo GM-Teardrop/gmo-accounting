@@ -370,35 +370,43 @@ export default function MonthlySummaryPage() {
     // Tailwind → Excel ARGB (Excel-readable on white background)
     const AMBER_ARGB = "FFD97706";    // amber-600
     const EMERALD_ARGB = "FF059669";  // emerald-600
-    const ORANGE_ARGB = "FFEA580C";   // orange-600 — sub-group totals
 
     const sheets: ExcelSheet[] = [];
 
-    // 0) Summary — same shape as the on-screen Summary table. Headers, indents,
-    //    underlines and bold/colored amounts mirror the page where the Excel
-    //    helper allows (color is whole-row for special accents).
+    // 0) Summary — same shape as the on-screen Summary table. Styling matches
+    //    the rest of the workbook: sub-group totals + the headline rows use
+    //    `highlightRows` (bold + light-yellow fill, same as TOTAL rows on
+    //    Withdraws/Sales). Sub-group amounts are amber (same orange used for
+    //    Partner Share / 3rd Party Fee elsewhere); headline + net income are
+    //    emerald (same green used for Platform Revenue / Platform Fee Income).
     {
       const sumRows: ExcelSheet["rows"] = [["Label", "Amount"]];
+      const highlightRowIdxs: number[] = [];
       const boldRowIdxs: number[] = [];
       const fontColorRows: Record<number, string> = {};
       const borderBottomRowIdxs: number[] = [];
       const doubleBorderBottomRowIdxs: number[] = [];
-      const fillRowIdxs: Record<number, string> = {};
       summaryItems.forEach((it) => {
         const indent = it.kind === "row" && it.indent ? "    " : "";
         const label = `${indent}${it.label}`;
         const amount = it.kind === "header" ? (it.amount ?? 0) : it.amount;
-        const rowIdx = sumRows.length; // 0-based; helper treats 0 as the header row
+        const rowIdx = sumRows.length;
         sumRows.push([label, amount]);
         if (it.kind === "header") {
-          boldRowIdxs.push(rowIdx);
-          fontColorRows[rowIdx] = ORANGE_ARGB;
-          fillRowIdxs[rowIdx] = "FF1F2937";  // matches the on-screen bg-gray-800/40 tint
+          highlightRowIdxs.push(rowIdx);
+          fontColorRows[rowIdx] = AMBER_ARGB;
         } else if (it.bold) {
-          boldRowIdxs.push(rowIdx);
-          if (it.amountColor === "text-orange-400") fontColorRows[rowIdx] = ORANGE_ARGB;
-          else if (it.amountColor === "text-emerald-400") fontColorRows[rowIdx] = EMERALD_ARGB;
-          else fontColorRows[rowIdx] = EMERALD_ARGB; // bold default amounts use emerald (row 1 + net income)
+          if (it.amountColor === "text-orange-400") {
+            boldRowIdxs.push(rowIdx);
+            fontColorRows[rowIdx] = AMBER_ARGB;
+          } else if (it.amountColor === "text-emerald-400") {
+            boldRowIdxs.push(rowIdx);
+            fontColorRows[rowIdx] = EMERALD_ARGB;
+          } else {
+            // Headline row (row 1) and GMO net income — TOTAL-style highlight.
+            highlightRowIdxs.push(rowIdx);
+            fontColorRows[rowIdx] = EMERALD_ARGB;
+          }
         }
         if (it.kind === "row" && it.solidUnderline) borderBottomRowIdxs.push(rowIdx);
         if (it.kind === "row" && it.doubleUnderline) doubleBorderBottomRowIdxs.push(rowIdx);
@@ -409,8 +417,8 @@ export default function MonthlySummaryPage() {
         columnWidths: [56, 20],
         rows: sumRows,
         boldRows: boldRowIdxs,
+        highlightRows: highlightRowIdxs,
         fontColorRows,
-        fillRows: fillRowIdxs,
         borderBottomRows: borderBottomRowIdxs,
         doubleBorderBottomRows: doubleBorderBottomRowIdxs,
       });

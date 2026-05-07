@@ -74,3 +74,9 @@ when the type is `withdraw_gross`. Add nav link under Settings.
    `summaryItems` build to component scope so render and export share a
    single source of truth; export adds a "Summary" tab as the first sheet
    with bold/color/underline parity with the on-screen table.
+9. Fix Summary export styling so it matches the rest of the workbook —
+   dropped the custom dark-gray fill on sub-group headers, switched to the
+   shared `highlightRows` style (bold + light-yellow fill, same as TOTAL
+   rows on Withdraws/Sales), and replaced ORANGE_ARGB with AMBER_ARGB so
+   the sub-group amount color matches Partner Share / 3rd-Party Fee
+   elsewhere. — done.
