@@ -505,17 +505,17 @@ export default function MonthlySummaryPage() {
           <tbody>
             {(() => {
               type SumRow =
-                | { kind: "row"; label: string; amount: number; bold?: boolean; doubleUnderline?: boolean; solidUnderline?: boolean }
+                | { kind: "row"; label: string; amount: number; bold?: boolean; doubleUnderline?: boolean; solidUnderline?: boolean; indent?: boolean }
                 | { kind: "header"; label: string };
               const items: SumRow[] = [
                 { kind: "row", label: "เงินเข้า GMO ทั้งหมด", amount: adjustedGrossReceived, bold: true, doubleUnderline: true },
                 { kind: "row", label: "รายได้ตาม Project GMO", amount: totals.gmv },
                 { kind: "row", label: "ค่า payment fee GMO", amount: totals.paymentFees, solidUnderline: true },
                 { kind: "header", label: "GMO > GML" },
-                { kind: "row", label: "> GML: I Love Burger (Partner Share)", amount: ilbPartnerShareTotal },
-                { kind: "row", label: "> GML: widthdraw request", amount: withdrawTotals.gross },
+                { kind: "row", label: "> GML: I Love Burger (Partner Share)", amount: ilbPartnerShareTotal, indent: true },
+                { kind: "row", label: "> GML: widthdraw request", amount: withdrawTotals.gross, indent: true },
                 { kind: "header", label: "GMO > ZenAll" },
-                { kind: "row", label: ">ZenAll: CATS & SOUP (Partner Share)", amount: catsPartnerShareTotal },
+                { kind: "row", label: ">ZenAll: CATS & SOUP (Partner Share)", amount: catsPartnerShareTotal, indent: true },
               ];
               return items.map((it, i, arr) => {
                 const isLast = i === arr.length - 1;
@@ -541,10 +541,11 @@ export default function MonthlySummaryPage() {
                   : "";
                 const rowClass = `${it.bold ? "font-bold" : ""} ${borderCls}`.trim();
                 const labelClass = it.bold ? "text-gray-100" : "text-gray-300";
-                const amountClass = it.bold ? "text-gray-100" : "text-gray-100 font-medium";
+                const amountClass = it.bold ? "text-orange-400" : "text-gray-100 font-medium";
+                const labelPadLeft = it.indent ? "pl-10" : "px-4";
                 return (
                   <tr key={it.label} className={rowClass}>
-                    <td className={`px-4 py-3 ${labelClass}`}>{it.label}</td>
+                    <td className={`${labelPadLeft} pr-4 py-3 ${labelClass}`}>{it.label}</td>
                     <td className={`px-4 py-3 text-right tabular-nums ${amountClass}`}>
                       {formatAmount(it.amount)}
                     </td>

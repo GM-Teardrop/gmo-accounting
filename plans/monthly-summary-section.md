@@ -31,4 +31,6 @@ Two-line cards: label on top, amount below.
 8. Add row 5 "> GML: widthdraw request" — Σ period withdraw gross (`withdrawTotals.gross`). — done.
 9. Add row 6 ">ZenAll: CATS & SOUP (Partner Share)" — Σ partnerShare for the "CATS & SOUP" project across the period. — done.
 10. Group rows 4 and 5 under a "GMO > GML" sub-header, and row 6 under a "GMO > ZenAll" sub-header. — done.
-11. Update PROJECT.md changelog + commit.
+11. Indent rows under each sub-group header (label gets `pl-10`). — done.
+12. Color the first row's amount orange (`text-orange-400`). — done.
+13. Update PROJECT.md changelog + commit.
