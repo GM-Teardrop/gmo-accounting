@@ -503,35 +503,55 @@ export default function MonthlySummaryPage() {
       <div className="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden mb-8">
         <table className="w-full text-sm">
           <tbody>
-            {[
-              { label: "เงินเข้า GMO ทั้งหมด", amount: adjustedGrossReceived },
-              { label: "รายได้ตาม Project GMO", amount: totals.gmv },
-              { label: "ค่า payment fee GMO", amount: totals.paymentFees },
-              { label: "> GML: I Love Burger (Partner Share)", amount: ilbPartnerShareTotal },
-              { label: "> GML: widthdraw request", amount: withdrawTotals.gross },
-              { label: ">ZenAll: CATS & SOUP (Partner Share)", amount: catsPartnerShareTotal },
-            ].map((r, i, arr) => {
-              const isFirst = i === 0;
-              const isThird = i === 2;
-              const isLast = i === arr.length - 1;
-              const rowClass = isFirst
-                ? "font-bold border-b-4 border-double border-gray-600"
-                : isThird
-                ? "border-b border-gray-600"
-                : !isLast
-                ? "border-b border-gray-800/50"
-                : "";
-              const labelClass = isFirst ? "text-gray-100" : "text-gray-300";
-              const amountClass = isFirst ? "text-gray-100" : "text-gray-100 font-medium";
-              return (
-                <tr key={r.label} className={rowClass}>
-                  <td className={`px-4 py-3 ${labelClass}`}>{r.label}</td>
-                  <td className={`px-4 py-3 text-right tabular-nums ${amountClass}`}>
-                    {formatAmount(r.amount)}
-                  </td>
-                </tr>
-              );
-            })}
+            {(() => {
+              type SumRow =
+                | { kind: "row"; label: string; amount: number; bold?: boolean; doubleUnderline?: boolean; solidUnderline?: boolean }
+                | { kind: "header"; label: string };
+              const items: SumRow[] = [
+                { kind: "row", label: "เงินเข้า GMO ทั้งหมด", amount: adjustedGrossReceived, bold: true, doubleUnderline: true },
+                { kind: "row", label: "รายได้ตาม Project GMO", amount: totals.gmv },
+                { kind: "row", label: "ค่า payment fee GMO", amount: totals.paymentFees, solidUnderline: true },
+                { kind: "header", label: "GMO > GML" },
+                { kind: "row", label: "> GML: I Love Burger (Partner Share)", amount: ilbPartnerShareTotal },
+                { kind: "row", label: "> GML: widthdraw request", amount: withdrawTotals.gross },
+                { kind: "header", label: "GMO > ZenAll" },
+                { kind: "row", label: ">ZenAll: CATS & SOUP (Partner Share)", amount: catsPartnerShareTotal },
+              ];
+              return items.map((it, i, arr) => {
+                const isLast = i === arr.length - 1;
+                const next = arr[i + 1];
+                if (it.kind === "header") {
+                  return (
+                    <tr key={`h-${i}`} className="bg-gray-800/40">
+                      <td
+                        colSpan={2}
+                        className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-gray-400"
+                      >
+                        {it.label}
+                      </td>
+                    </tr>
+                  );
+                }
+                const borderCls = it.doubleUnderline
+                  ? "border-b-4 border-double border-gray-600"
+                  : it.solidUnderline
+                  ? "border-b border-gray-600"
+                  : !isLast && next?.kind === "row"
+                  ? "border-b border-gray-800/50"
+                  : "";
+                const rowClass = `${it.bold ? "font-bold" : ""} ${borderCls}`.trim();
+                const labelClass = it.bold ? "text-gray-100" : "text-gray-300";
+                const amountClass = it.bold ? "text-gray-100" : "text-gray-100 font-medium";
+                return (
+                  <tr key={it.label} className={rowClass}>
+                    <td className={`px-4 py-3 ${labelClass}`}>{it.label}</td>
+                    <td className={`px-4 py-3 text-right tabular-nums ${amountClass}`}>
+                      {formatAmount(it.amount)}
+                    </td>
+                  </tr>
+                );
+              });
+            })()}
           </tbody>
         </table>
       </div>
