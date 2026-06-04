@@ -37,6 +37,9 @@ const ISCC_CANDIDATES = [
   process.env.ISCC,
   "C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe",
   "C:\\Program Files\\Inno Setup 6\\ISCC.exe",
+  // winget installs user-scoped when run without elevation
+  process.env.LOCALAPPDATA &&
+    path.join(process.env.LOCALAPPDATA, "Programs", "Inno Setup 6", "ISCC.exe"),
 ].filter(Boolean) as string[];
 
 function step(n: number, total: number, msg: string) {
