@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { importConfig } from "@/lib/config";
 import { resetClients } from "@/lib/db/clients";
+import { runAppMigrations } from "@/lib/migrate";
 
 export async function POST(request: NextRequest) {
   try {
@@ -15,8 +16,16 @@ export async function POST(request: NextRequest) {
     const arrayBuffer = await file.arrayBuffer();
     const data = Buffer.from(arrayBuffer);
 
-    importConfig(data, password);
+    const config = importConfig(data, password);
     resetClients(); // Force reconnect with new credentials
+
+    // Apply pending App-DB migrations so the DB is ready right after import.
+    // Idempotent; soft-fail so a migration hiccup doesn't block a valid import.
+    try {
+      await runAppMigrations(config);
+    } catch (e) {
+      console.error("Post-import migration failed:", e instanceof Error ? e.message : e);
+    }
 
     return NextResponse.json({ ok: true });
   } catch (e: unknown) {

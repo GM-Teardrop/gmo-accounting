@@ -24,6 +24,12 @@
 /dist
 /.scripts-build
 
+# bundled Node runtime cache (downloaded by `npm run build:installer`)
+/.node-runtime
+
+# release config (account-specific; copy from release.config.example.json)
+/scripts/release.config.json
+
 # misc
 .DS_Store
 *.pem

@@ -17,6 +17,7 @@
     "scripts/setup.ts",
     "scripts/migrate-app.ts",
     "src/lib/config.ts",
-    "src/lib/crypto.ts"
+    "src/lib/crypto.ts",
+    "src/lib/migrate.ts"
   ]
 }

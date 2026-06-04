@@ -11,7 +11,9 @@
     "prisma:generate": "npx prisma generate --schema=prisma/schema/app.prisma && npx prisma generate --schema=prisma/schema/gmo-gateway.prisma && npx prisma generate --schema=prisma/schema/retohub-api.prisma && npx prisma generate --schema=prisma/schema/retohub-vendor.prisma",
     "prisma:migrate": "npx prisma migrate dev --schema=prisma/schema/app.prisma",
     "migrate:app": "tsx scripts/migrate-app.ts",
-    "build:portable": "tsx scripts/build-portable.ts"
+    "build:portable": "tsx scripts/build-portable.ts",
+    "build:installer": "tsx scripts/build-installer.ts",
+    "release": "tsx scripts/release.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

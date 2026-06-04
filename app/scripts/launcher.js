@@ -99,7 +99,33 @@ function openAppWindow(url) {
   spawnSync("cmd", ["/c", "start", "", url], { stdio: "ignore" });
 }
 
+function runPendingMigrations() {
+  // Apply pending App-DB migrations on launch (idempotent). Only when a config
+  // exists — a fresh install has none yet, and the app sends the user to /setup
+  // which runs migrations itself once credentials are saved. Soft-fail so a
+  // migration hiccup never blocks the app from starting.
+  const configFile = path.join(__dirname, "config", "credentials.enc");
+  if (!fs.existsSync(configFile)) return;
+  const migrateScript = path.join(__dirname, "_scripts", "scripts", "migrate-app.js");
+  if (!fs.existsSync(migrateScript)) return;
+  console.log("Applying pending database migrations…");
+  try {
+    const res = spawnSync(process.execPath, [migrateScript], {
+      cwd: __dirname,
+      stdio: "inherit",
+    });
+    if (res.status !== 0) {
+      console.warn("Migration step returned non-zero — continuing to start the app.");
+    }
+  } catch (err) {
+    console.warn("Migration step failed (continuing):", err && err.message ? err.message : err);
+  }
+}
+
 async function main() {
+  // 0. Apply any pending App-DB migrations (no-op on a fresh, unconfigured PC).
+  runPendingMigrations();
+
   // 1. Pick a port (3000 by default; OS-assigned if busy).
   const port = await findPort(PREFERRED_PORT);
   if (port !== PREFERRED_PORT) {
