@@ -1,0 +1,27 @@
+[
+  {
+    "id": "7366e08e-9624-486e-888c-52af297ad47d",
+    "projectName": "I Love Burger",
+    "sharePercent": 50,
+    "startDate": "2000-01-01"
+  },
+  {
+    "id": "a63f63e1-2c41-4e9a-a4c9-a366389e5cb6",
+    "projectName": "Reto Hub",
+    "sharePercent": 0,
+    "startDate": "2000-01-01"
+  },
+  {
+    "id": "de133578-a9ec-46c7-8ae8-11420a3ed6f3",
+    "projectName": "CATS & SOUP",
+    "sharePercent": 95,
+    "startDate": "2000-01-01"
+  },
+  {
+    "id": "8eee8acd-af02-4eb4-8618-006cc039e238",
+    "projectName": "I Love Burger",
+    "itemType": "official",
+    "sharePercent": 90,
+    "startDate": "2000-01-01"
+  }
+]

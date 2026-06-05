@@ -5,4 +5,4 @@ Transactions with item type "uid" in retohub-api create a corresponding partner_
 
 ## Steps
 - [x] Add relation note to PROJECT.md under new "Cross-System Transaction Relations" section
-- [ ] Commit
+- [x] Commit

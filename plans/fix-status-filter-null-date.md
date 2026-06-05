@@ -12,4 +12,4 @@ Use `COALESCE(paid_date, created_at)` in reportDateExpr so non-paid records use 
 - [x] `app/src/lib/db/retohub-api.ts` — `p.paid_date` → `COALESCE(p.paid_date, p.created_at)`
 - [x] `app/src/lib/db/retohub-api-items.ts` — same as retohub-api
 - retohub-vendor.ts — uses `pt.created_at`, NOT affected
-- [ ] Commit
+- [x] Commit

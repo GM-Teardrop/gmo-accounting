@@ -139,4 +139,4 @@ ORDER BY p.paid_date DESC NULLS LAST, ti.id
 - [x] 3. Create page `app/src/app/reports/sales-breakdown/page.tsx`
 - [x] 4. Add to nav under Reports section
 - [x] 5. Update PROJECT.md
-- [ ] 6. Commit
+- [x] 6. Commit

@@ -1,0 +1,4 @@
+type=rav game_name="I LOVE BURGER" brand_name=null -> project=I Love Burger
+type=official game_name=null brand_name="I Love Burger" -> project=I Love Burger
+type=express game_name="I LOVE BURGER" brand_name=null -> project=I Love Burger
+type=uid game_name=null brand_name="Free Fire" -> project=Reto Hub
