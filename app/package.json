@@ -12,8 +12,7 @@
     "prisma:migrate": "npx prisma migrate dev --schema=prisma/schema/app.prisma",
     "migrate:app": "tsx scripts/migrate-app.ts",
     "build:portable": "tsx scripts/build-portable.ts",
-    "build:installer": "tsx scripts/build-installer.ts",
-    "release": "tsx scripts/release.ts"
+    "build:installer": "tsx scripts/build-installer.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

@@ -4,9 +4,14 @@
 
 ## Goal
 Replace the "install Node + unzip + run 3 .bat files" flow with a single `Setup.exe`
-(Inno Setup + bundled Node, per-user install, Desktop/Start-Menu shortcut) hosted on an
-IP-restricted S3 download page. App keeps running locally with the existing machine-keyed
-`config/credentials.enc` — no config-system changes.
+(Inno Setup + bundled Node, per-user install, Desktop/Start-Menu shortcut). App keeps running
+locally with the existing machine-keyed `config/credentials.enc` — no config-system changes.
+
+## Update 2026-06-05 — S3 dropped
+Distribution is now **manual via Google Drive** (upload the built `Setup.exe`). The S3 publish
+pipeline was removed: `release.ts`, `download-page.html`, `release.config.example.json`, the
+`npm run release` script, and the AWS/IP-allowlist setup are all gone. The installer build
+(`npm run build:installer`) is the complete, final pipeline.
 
 ## Steps
 - [x] A1. `launcher.js` — auto-migrate on start when `config/credentials.enc` exists

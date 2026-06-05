@@ -1,5 +1,0 @@
-{
-  "bucket": "gmo-accounting-dist",
-  "region": "ap-southeast-1",
-  "downloadBaseUrl": "https://gmo-accounting-dist.s3.ap-southeast-1.amazonaws.com"
-}
