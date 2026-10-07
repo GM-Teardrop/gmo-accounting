@@ -1,4 +1,6 @@
 type=rav game_name="I LOVE BURGER" brand_name=null -> project=I Love Burger
 type=official game_name=null brand_name="I Love Burger" -> project=I Love Burger
+type=wepay game_name=null brand_name="ROBLOX" -> project=Reto Hub
+type=uid game_name=null brand_name="ROV Thailand" -> project=Reto Hub
 type=express game_name="I LOVE BURGER" brand_name=null -> project=I Love Burger
-type=uid game_name=null brand_name="Free Fire" -> project=Reto Hub
+type=official game_name=null brand_name="I Love Cooking" -> project=I Love Cooking
