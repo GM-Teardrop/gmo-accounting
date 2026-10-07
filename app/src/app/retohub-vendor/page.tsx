@@ -141,7 +141,7 @@ export default function RetohubVendorPage() {
       if (body.error) throw new Error(body.error);
 
       const rows: ExcelSheet["rows"] = [[
-        "Report Date", "Partner", "Partner TX Id", "Created",
+        "Report Date", "Partner", "Partner TX Id", "Product", "Bundle", "Items", "Item Product Ids", "Created",
         "Amount", "Status", "Vendor", "Method",
       ]];
       for (const tx of body.data) {
@@ -150,6 +150,10 @@ export default function RetohubVendorPage() {
           getReportDate(tx.paidDate ?? tx.createdAt, timeMode) ?? "",
           (meta.partnerName as string) ?? (meta.partnerId != null ? `#${meta.partnerId}` : ""),
           tx.reference,
+          (meta.productName as string) ?? "",
+          meta.isBundle ? "Yes" : "",
+          (meta.itemNames as string) ?? "",
+          (meta.itemProductIds as string) ?? "",
           tx.createdAt,
           tx.amount,
           tx.status,
@@ -158,7 +162,7 @@ export default function RetohubVendorPage() {
         ]);
       }
       rows.push([
-        "TOTAL", "", "", "",
+        "TOTAL", "", "", "", "", "", "", "",
         body.totalAmount ?? 0, "", "", "",
       ]);
 
@@ -166,7 +170,7 @@ export default function RetohubVendorPage() {
         name: "Transactions",
         hasHeader: true,
         rows,
-        columnWidths: [14, 24, 22, 18, 14, 12, 14, 14],
+        columnWidths: [14, 24, 22, 32, 8, 48, 18, 18, 14, 12, 14, 14],
       }];
 
       await exportToExcel(`retohub-vendor-${dateRangeSlug(dateFrom, dateTo)}`, sheets);
@@ -302,6 +306,7 @@ export default function RetohubVendorPage() {
                 <th className="px-4 py-3 font-medium">Report Date</th>
                 <th className="px-4 py-3 font-medium">Partner</th>
                 <th className="px-4 py-3 font-medium">Partner TX Id</th>
+                <th className="px-4 py-3 font-medium">Product</th>
                 <th className="px-4 py-3 font-medium">Batch Id</th>
                 <th className="px-4 py-3 font-medium">Created</th>
                 <th className="px-4 py-3 font-medium text-right">Amount</th>
@@ -314,7 +319,7 @@ export default function RetohubVendorPage() {
               {loading ? (
                 Array.from({ length: 10 }).map((_, i) => (
                   <tr key={i} className="border-b border-gray-800/50">
-                    {Array.from({ length: 9 }).map((_, j) => (
+                    {Array.from({ length: 10 }).map((_, j) => (
                       <td key={j} className="px-4 py-3">
                         <div className="h-4 bg-gray-800 rounded animate-pulse" />
                       </td>
@@ -323,7 +328,7 @@ export default function RetohubVendorPage() {
                 ))
               ) : data.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-4 py-8 text-center text-gray-500">
+                  <td colSpan={10} className="px-4 py-8 text-center text-gray-500">
                     No payments found
                   </td>
                 </tr>
@@ -337,6 +342,14 @@ export default function RetohubVendorPage() {
                     </td>
                     <td className="px-4 py-3 text-gray-300 text-xs">{(tx.metadata?.partnerName as string) ?? `#${tx.metadata?.partnerId ?? "—"}`}</td>
                     <td className="px-4 py-3 font-mono text-xs text-gray-300">{tx.reference}</td>
+                    <td className="px-4 py-3 text-xs text-gray-300" title={(tx.metadata?.itemNames as string) ?? undefined}>
+                      {(tx.metadata?.productName as string) ?? "—"}
+                      {Boolean(tx.metadata?.isBundle) && (
+                        <span className="ml-2 px-1.5 py-0.5 rounded bg-indigo-900/50 text-indigo-300 text-[10px] whitespace-nowrap">
+                          Bundle · {Number(tx.metadata?.itemCount ?? 0)} items
+                        </span>
+                      )}
+                    </td>
                     <td className="px-4 py-3 font-mono text-xs text-gray-400">
                       {(tx.metadata?.batchPartnerTxId as string) ?? "—"}
                     </td>

@@ -34,7 +34,7 @@ export async function fetchVendorSalesItems(
   // sale in the Monthly Summary.
   let sql = `
     SELECT pt.id, pt.amount, pt.status::text AS status,
-           pt.partner_id, pt.product_id, pt.partner_tx_id,
+           pt.partner_id, pt.partner_tx_id,
            pt.created_at,
            ${reportDateExpr} AS reporting_date,
            vt.vendor,

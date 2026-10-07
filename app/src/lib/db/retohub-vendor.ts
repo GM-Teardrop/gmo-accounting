@@ -31,6 +31,7 @@ function mapVendorToGateway(vendor: string | null): UnifiedTransaction["gateway"
     case "WEPAY": return "wepay";
     case "CATSNSOUP": return "catsnsoup";
     case "KABASAKAL": return "kabasakal";
+    case "ILOVECOOKING": return "ilovecooking";
     default: return "other";
   }
 }
@@ -55,17 +56,39 @@ export async function fetchRetohubVendorTransactions(
     mode === "local" ? `DATE(pt.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok')` :
                        `DATE((pt.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok') + INTERVAL '60 minutes')`;
 
+  // Product identity (vendor migration 077 dropped pt.product_id):
+  // tx → partner_products (listing) → products. pp.product_id is NULL for bundles.
+  // partner_product_items holds every listing's items (1 row for a single, N for
+  // a bundle) — aggregated per tx via LATERAL so rows are never multiplied.
+  // Names are joined with " | " because product names can contain commas.
   let sql = `
-    SELECT pt.id, pt.partner_id, pt.product_id, pt.partner_tx_id,
+    SELECT pt.id, pt.partner_id, pt.partner_tx_id,
            pt.batch_partner_tx_id, pt.amount, pt.status::text as status,
            pt.payment_method, pt.refund_info, pt.created_at,
            ${reportDateExpr} AS reporting_date,
            vt.vendor,
-           p.name AS partner_name
+           p.name AS partner_name,
+           pt.partner_product_id,
+           pp.product_id,
+           (pp.product_id IS NULL) AS is_bundle,
+           COALESCE(pp.display_name, pr.name) AS product_name,
+           items.item_count,
+           items.item_names,
+           items.item_product_ids
     FROM partner_transactions pt
     LEFT JOIN vendor_transactions vt ON vt.partner_transaction_id = pt.id
       AND vt.id = (SELECT MIN(vt2.id) FROM vendor_transactions vt2 WHERE vt2.partner_transaction_id = pt.id)
     LEFT JOIN partners p ON p.id = pt.partner_id
+    LEFT JOIN partner_products pp ON pp.id = pt.partner_product_id
+    LEFT JOIN products pr ON pr.id = pp.product_id
+    LEFT JOIN LATERAL (
+      SELECT count(*) AS item_count,
+             string_agg(ip.name, ' | ' ORDER BY ppi.display_order, ppi.id) AS item_names,
+             string_agg(ppi.product_id::text, ',' ORDER BY ppi.display_order, ppi.id) AS item_product_ids
+      FROM partner_product_items ppi
+      JOIN products ip ON ip.id = ppi.product_id
+      WHERE ppi.partner_product_id = pt.partner_product_id
+    ) items ON true
     WHERE 1=1
   `;
   const params: unknown[] = [];
@@ -153,7 +176,13 @@ export async function fetchRetohubVendorTransactions(
       batchPartnerTxId: tx.batch_partner_tx_id,
       partnerId: Number(tx.partner_id),
       partnerName: tx.partner_name ?? null,
-      productId: Number(tx.product_id),
+      partnerProductId: tx.partner_product_id != null ? Number(tx.partner_product_id) : null,
+      productId: tx.product_id != null ? Number(tx.product_id) : null,
+      isBundle: tx.partner_product_id != null ? Boolean(tx.is_bundle) : false,
+      productName: tx.product_name ?? null,
+      itemCount: tx.item_count != null ? Number(tx.item_count) : 0,
+      itemNames: tx.item_names ?? null,
+      itemProductIds: tx.item_product_ids ?? null,
       vendor: tx.vendor,
       refundInfo: tx.refund_info,
       reportingDate: tx.reporting_date,

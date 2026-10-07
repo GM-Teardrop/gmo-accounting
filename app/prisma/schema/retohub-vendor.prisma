@@ -11,7 +11,11 @@ datasource db {
 model PartnerTransaction {
   id               Int       @id @default(autoincrement())
   partnerId        Int?      @map("partner_id")
-  productId        Int?      @map("product_id")
+  // product_id dropped upstream (vendor migration 077) — product is resolved via
+  // partner_products (listing) → products / partner_product_items.
+  partnerProductId Int?      @map("partner_product_id")
+  purchaseSnapshot Json?     @map("purchase_snapshot")
+  sessionId        String?   @map("session_id")
   partnerTxId      String?   @unique @map("partner_tx_id")
   batchPartnerTxId String?   @map("batch_partner_tx_id")
   amount           Decimal?  @db.Decimal(10, 2)

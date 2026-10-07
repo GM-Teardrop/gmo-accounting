@@ -1,6 +1,6 @@
 # Retohub Vendor — Subproject Analysis (Payment Focus)
 
-> **Last updated:** 2026-04-08
+> **Last updated:** 2026-10-07
 
 ## Project Overview
 
@@ -202,8 +202,26 @@ POST /partner/transactions/retrypayment
 - `payment_qrcode_url` (QR image URL)
 - `payment_callback_data` (JSON — full gateway response)
 
+### Schema update — migrations 063–078 (prod at `b1c2d3e4f5a6`, remote `main` 2026-09-15)
+
+"Listing-first" model with bundles. Changes relevant to reporting:
+- **`partner_transactions.product_id` DROPPED (077).** Replaced by `partner_product_id` (FK → `partner_products`, filled on 100% of rows) and `purchase_snapshot` (JSONB, `{kind: single|bundle, listing_name, items[...]}`).
+- `partner_products`: `product_id` now nullable (**NULL = bundle**), new `display_name` / `display_description`.
+- `partner_product_items` (065/068/072): `(partner_product_id, product_id, display_order)` — every listing's items; 1 row for a single, N for a bundle.
+- A bundle is still **one** partner transaction with one `amount` (the bundle price) and one `vendor_transactions` row.
+- New: `master_vendors.vendor_integration`, `vendor_product`, `partner_product_categories`, `partner_products_limit`, `purchase_limit_reservations`, `webshop_events`, `partner_transactions.session_id`. Dropped: `products_limit`, `product_category_products`.
+- New vendor `ILOVECOOKING` / partner `ilovecooking` (id 4).
+- Enums, `payments`, `vendor_transactions`, `partners` unchanged; `created_at` still `timestamp without time zone` (UTC).
+
+How the reporting app links products now:
+```
+partner_transactions.partner_product_id → partner_products.id
+   ├─ product_id → products            (single listing; NULL for bundle)
+   └─ partner_product_items (1:m) → product_id → products   (every item)
+```
+
 ### PartnerTransaction (Main Entity)
-- `partner_id` (FK), `product_id` (FK)
+- `partner_id` (FK), `partner_product_id` (FK → partner_products; `product_id` was dropped in migration 077)
 - `partner_tx_id` (unique, partner-provided)
 - `batch_partner_tx_id` (groups batch items)
 - `amount` (Numeric 10,2)

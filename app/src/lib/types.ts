@@ -18,6 +18,7 @@ export type Gateway =
   | "wepay"
   | "catsnsoup"
   | "kabasakal"
+  | "ilovecooking"
   | "uid"
   | "rav"
   | "manual"
